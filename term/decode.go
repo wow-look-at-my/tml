@@ -148,13 +148,13 @@ func (d *Decoder) escape(p []byte, final bool) (any, int) {
 		}
 		return nil, 3
 	case ']', 'P', '_', '^', 'X':
-		// A string the terminal sent in answer to a query. Nothing here asked for it.
+		// A string the terminal sent in answer to a query.
 		for i := 2; i < len(p); i++ {
 			if p[i] == 0x07 {
-				return nil, i + 1
+				return stringReport(p[1], string(p[2:i])), i + 1
 			}
 			if p[i] == esc && i+1 < len(p) && p[i+1] == '\\' {
-				return nil, i + 2
+				return stringReport(p[1], string(p[2:i])), i + 2
 			}
 		}
 		if final {
@@ -210,17 +210,25 @@ func (d *Decoder) csi(p []byte, final bool) (any, int) {
 		return mouse(body[1:], last == 'm'), used
 	}
 	if strings.ContainsAny(body, "?>=$") {
-		// A report the terminal sent in answer to a query.
-		return nil, used
+		return report(body, last), used
 	}
-	params := numbers(body)
+	fields := subfields(body)
 	param := func(i, deflt int) int {
-		if i < len(params) && params[i] > 0 {
-			return params[i]
+		if i < len(fields) && len(fields[i]) > 0 && fields[i][0] > 0 {
+			return fields[i][0]
 		}
 		return deflt
 	}
+	sub := func(i, j int) int {
+		if i < len(fields) && j < len(fields[i]) {
+			return fields[i][j]
+		}
+		return 0
+	}
 	mod := modifiers(param(1, 1))
+	// The kitty form puts what the key did after the modifiers.
+	action := []input.Action{input.Press, input.Press, input.Repeat, input.Release}[min(max(sub(1, 1), 0), 3)]
+	named := func(code rune) any { return input.Key{Code: code, Mod: mod, Action: action} }
 
 	switch last {
 	case '~':
@@ -230,14 +238,18 @@ func (d *Decoder) csi(p []byte, final bool) (any, int) {
 			return nil, used
 		case 27:
 			// The xterm form for a modified key: the modifiers, then the character.
-			return character(rune(param(2, 0)), mod), used
+			return character(input.Key{Code: rune(param(2, 0)), Mod: mod}, nil), used
 		}
 		if key, ok := tildeKeys[param(0, 0)]; ok {
-			return input.Key{Code: key, Mod: mod}, used
+			return named(key), used
 		}
 	case 'u':
-		// The kitty form: the character, then the modifiers.
-		return character(rune(param(0, 0)), mod), used
+		key := input.Key{Code: rune(param(0, 0)), Mod: mod, Action: action, Shifted: rune(sub(0, 1)), Base: rune(sub(0, 2))}
+		var text []int
+		if len(fields) > 2 {
+			text = fields[2]
+		}
+		return character(key, text), used
 	case 'Z':
 		return input.Key{Code: input.KeyTab, Mod: input.Shift}, used
 	case 'I':
@@ -246,41 +258,156 @@ func (d *Decoder) csi(p []byte, final bool) (any, int) {
 		return input.Focus{Gained: false}, used
 	default:
 		// F3 shares its last byte with a cursor position report, which always carries a column.
-		if last == 'R' && len(params) > 1 && params[0] != 1 {
+		if last == 'R' && len(fields) > 1 && param(0, 0) != 1 {
 			return nil, used
 		}
 		if key, ok := finalKeys[last]; ok {
-			return input.Key{Code: key, Mod: mod}, used
+			return named(key), used
 		}
 	}
 	return nil, used
 }
 
-// character is a key the terminal named by code point, with its modifiers. It types its character when the
-// modifiers leave it a character.
-func character(r rune, mod input.Mod) any {
-	if r == 0 {
+// The modes whose reports mean something to a program.
+const (
+	modeGraphemes = 2027
+	schemeReport  = 997
+)
+
+// report reads an answer the terminal sent to a question: a mode, its colour scheme, its key reports, or itself.
+func report(body string, last byte) any {
+	private := strings.HasPrefix(body, "?")
+	params := numbers(strings.TrimRight(strings.TrimLeft(body, "?>="), "$"))
+	switch {
+	case private && last == 'y' && strings.HasSuffix(body, "$") && len(params) == 2:
+		return input.ModeReport{Mode: params[0], State: params[1]}
+	case private && last == 'n' && len(params) == 2 && params[0] == schemeReport:
+		return input.Scheme{Dark: params[1] == 1}
+	case private && last == 'u' && len(params) == 1:
+		return input.Keyboard{Flags: params[0]}
+	case private && last == 'c':
+		return input.Attributes{}
+	}
+	return nil
+}
+
+// stringReport reads a string the terminal sent. A colour is the only one a program asks for.
+func stringReport(kind byte, body string) any {
+	if kind != ']' {
 		return nil
 	}
-	key := input.Key{Code: r, Mod: mod}
-	switch r {
-	case 13:
-		key.Code = input.KeyEnter
-	case 9:
-		key.Code = input.KeyTab
-	case 27:
-		key.Code = input.KeyEscape
-	case 127:
-		key.Code = input.KeyBackspace
+	code, rest, _ := strings.Cut(body, ";")
+	slot := 0
+	switch code {
+	case "4":
+		index, spec, ok := strings.Cut(rest, ";")
+		n, err := strconv.Atoi(index)
+		if !ok || err != nil || n < 0 || n > 255 {
+			return nil
+		}
+		slot, rest = n, spec
+	case "10":
+		slot = input.SlotForeground
+	case "11":
+		slot = input.SlotBackground
+	case "12":
+		slot = input.SlotCursor
 	default:
-		if mod&^input.Shift == 0 && unicode.IsPrint(r) {
-			key.Text = string(r)
-			if mod&input.Shift != 0 {
+		return nil
+	}
+	r, g, b, ok := colorSpec(rest)
+	if !ok {
+		return nil
+	}
+	return input.ColorReport{Slot: slot, R: r, G: g, B: b}
+}
+
+// colorSpec reads the rgb form a terminal answers a colour question in. Each channel has from one to hex digits.
+func colorSpec(spec string) (r, g, b uint8, ok bool) {
+	spec, found := strings.CutPrefix(spec, "rgb:")
+	channels := strings.Split(spec, "/")
+	if !found || len(channels) != 3 {
+		return 0, 0, 0, false
+	}
+	var out [3]uint8
+	for i, channel := range channels {
+		v, err := strconv.ParseUint(channel, 16, 16)
+		if err != nil || len(channel) == 0 || len(channel) > 4 {
+			return 0, 0, 0, false
+		}
+		// The digits are a fraction of the largest value they can spell.
+		out[i] = uint8(v * 255 / (1<<(4*len(channel)) - 1))
+	}
+	return out[0], out[1], out[2], true
+}
+
+// keypad maps the codes the kitty form gives the keypad to the keys they stand for.
+var keypad = map[rune]rune{
+	57409: '.', 57410: '/', 57411: '*', 57412: '-', 57413: '+', 57414: input.KeyEnter, 57415: '=', 57416: ',',
+	57417: input.KeyLeft, 57418: input.KeyRight, 57419: input.KeyUp, 57420: input.KeyDown,
+	57421: input.KeyPgUp, 57422: input.KeyPgDown, 57423: input.KeyHome, 57424: input.KeyEnd,
+	57425: input.KeyInsert, 57426: input.KeyDelete,
+}
+
+// The codes of the digits of the keypad.
+const (
+	keypadZero = 57399
+	keypadNine = 57408
+)
+
+// character is a key the terminal named by code point, with its modifiers. It types its character when the
+// modifiers leave it a character.
+func character(key input.Key, text []int) any {
+	if key.Code == 0 && len(text) == 0 {
+		return nil
+	}
+	if key.Code >= keypadZero && key.Code <= keypadNine {
+		key.Code = '0' + key.Code - keypadZero
+	} else if code, ok := keypad[key.Code]; ok {
+		key.Code = code
+	}
+	if key.Action == input.Release {
+		return key
+	}
+	if len(text) > 0 {
+		// The terminal said what the press types.
+		var b strings.Builder
+		for _, r := range text {
+			b.WriteRune(rune(r))
+		}
+		key.Text = b.String()
+		return key
+	}
+	switch key.Code {
+	case input.KeyEnter, input.KeyTab, input.KeyEscape, input.KeyBackspace:
+	default:
+		if key.Mod&^input.Shift == 0 && unicode.IsPrint(key.Code) {
+			key.Text = string(key.Code)
+			if key.Mod&input.Shift != 0 {
 				key.Text = strings.ToUpper(key.Text)
+				if key.Shifted != 0 {
+					key.Text = string(key.Shifted)
+				}
 			}
 		}
 	}
 	return key
+}
+
+// subfields reads the parameters of a sequence, each with the sub-parameters its colons divide it into.
+func subfields(body string) [][]int {
+	if body == "" {
+		return nil
+	}
+	fields := strings.Split(body, ";")
+	out := make([][]int, len(fields))
+	for i, field := range fields {
+		for _, part := range strings.Split(field, ":") {
+			n, _ := strconv.Atoi(part)
+			out[i] = append(out[i], n)
+		}
+	}
+	return out
 }
 
 // modifiers reads the modifier parameter of a sequence, which is one more than a bit set.

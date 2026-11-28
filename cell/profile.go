@@ -91,9 +91,17 @@ func sgrParams(s Style, profile Profile) string {
 	}{
 		{Bold, "1"}, {Faint, "2"}, {Italic, "3"}, {Underline, "4"}, {Blink, "5"}, {Reverse, "7"}, {Strikethrough, "9"},
 	} {
-		if s.on&attr.bit != 0 {
+		switch {
+		case s.on&attr.bit == 0:
+		case attr.bit == Underline && s.Line > LineSingle:
+			// A shape is a sub-parameter, which a terminal that knows none reads as the plain line.
+			params = append(params, "4:"+strconv.Itoa(int(s.Line)))
+		default:
 			params = append(params, attr.code)
 		}
+	}
+	if profile != NoColor && s.on&Underline != 0 && s.LineColor.IsSet() {
+		params = append(params, lineColorParams(s.LineColor, profile))
 	}
 	if profile != NoColor {
 		if s.Fg.IsSet() {
@@ -104,6 +112,17 @@ func sgrParams(s Style, profile Profile) string {
 		}
 	}
 	return strings.Join(params, ";")
+}
+
+// lineColorParams spells an underline's colour, which only has the extended form.
+func lineColorParams(c Color, profile Profile) string {
+	if c.kind == colorRGB && profile == TrueColor {
+		return "58:2::" + strconv.Itoa(int(c.r)) + ":" + strconv.Itoa(int(c.g)) + ":" + strconv.Itoa(int(c.b))
+	}
+	if c.kind == colorRGB {
+		c = Indexed(nearest256(c.r, c.g, c.b))
+	}
+	return "58:5:" + strconv.Itoa(int(c.r))
 }
 
 func colorParams(c Color, profile Profile, background bool) string {

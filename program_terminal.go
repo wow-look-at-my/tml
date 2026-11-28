@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/wow-look-at-my/tml/cell"
+	"github.com/wow-look-at-my/tml/input"
 	"github.com/wow-look-at-my/tml/term"
 )
 
@@ -48,7 +49,15 @@ func (p *Program) enter() (stops []func(), err error) {
 		Mouse:   hasInput && !p.opts.NoMouse && !p.opts.Inline,
 		Paste:   hasInput,
 		Profile: cell.DetectProfile(p.opts.Env, p.tty),
+		// A question needs somebody to read the answer.
+		Focus:     hasInput && p.opts.Focus,
+		Keyboard:  when(hasInput, p.opts.Keyboard),
+		Graphemes: hasInput && p.opts.Graphemes,
+		Scheme:    hasInput && p.opts.Scheme,
 	})
+	if p.screen.Asks() {
+		p.asked.Add(1)
+	}
 	if err := p.screen.Enter(); err != nil {
 		return stops, err
 	}
@@ -80,10 +89,32 @@ func (p *Program) enter() (stops []func(), err error) {
 	return stops, nil
 }
 
+// when is value where on is set, and zero otherwise.
+func when(on bool, value int) int {
+	if on {
+		return value
+	}
+	return 0
+}
+
+// awaitAnswers holds a program that ends until the terminal has answered, or
+// a moment has passed.
+func (p *Program) awaitAnswers() {
+	deadline := time.After(answerWait)
+	for p.answered.Load() < p.asked.Load() {
+		select {
+		case <-p.caught:
+		case <-deadline:
+			return
+		}
+	}
+}
+
 // leave gives the terminal back: the queued lines print, the screen goes, and what enter took is undone.
 func (p *Program) leave(stops []func()) {
 	lines := p.take(true)
 	if p.screen != nil {
+		p.awaitAnswers()
 		if p.opts.Inline {
 			_ = p.screen.Print(lines)
 			lines = nil
@@ -130,6 +161,13 @@ func (p *Program) read(reader term.Reader) {
 	)
 	send := func(values []any) {
 		for _, value := range values {
+			if _, ok := value.(input.Attributes); ok {
+				p.answered.Add(1)
+				select {
+				case p.caught <- struct{}{}:
+				default:
+				}
+			}
 			p.Send(value)
 		}
 	}
