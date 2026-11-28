@@ -25,6 +25,18 @@ tml.RepaintMsg  the inspector asking for a new frame
 anything     whatever the host sent with p.Send
 ```
 
+A program whose options ask for them also delivers what the terminal says about itself:
+
+```text
+tml.Focus           the terminal window gained or lost the focus
+tml.Scheme          the terminal shows a dark or a light colour scheme, now and after each change
+tml.ColorReport     one colour of the terminal, in answer to p.RequestColors
+tml.ModeReport      whether the terminal measures text by grapheme cluster (tml.GraphemeMode)
+tml.KeyboardReport  the kitty keyboard flags the terminal has on
+```
+
+With `ProgramOptions.Keyboard` set, a `tml.Key` can be a release or a repeat (`key.Action`), or a key that only modifies another (`key.Modifier()`). Those go to the app alone. The focus ring acts on a press.
+
 An input value goes to the app first. `Update` returns true to keep it, and the focus ring then never sees it. A value the app leaves alone goes to the ring, and each `tml.Event` the ring reports comes back through `Update`. That order is what lets a host keep a hotkey for itself and still leave typing to the field that has the focus.
 
 A ctrl+c that neither the app nor the ring took ends the program with `tml.ErrInterrupted`. A host cannot leave its user without a way out by forgetting a key.
@@ -39,7 +51,13 @@ p.Every(time.Second, msg)     // until the program ends, or until the returned f
 p.Quit()
 p.SetView(view)               // put a reloaded document on screen
 p.Copy(text)                  // set the system clipboard, with OSC 52
-p.SetTitle(text)              // name the terminal's window, with OSC 2
+p.SetTitle(text)              // name the terminal's window, with OSC 2; the old name comes back at the end
+p.SetDir(host, path)          // tell the terminal the working directory, with OSC 7
+p.Notify(title, body)         // ask for a desktop notification, with OSC 9 or OSC 777
+p.SetProgress(state, percent) // show progress on the terminal's window, with OSC 9;4
+p.Bell()                      // ring the terminal's bell
+p.SetKeyboard(flags)          // change the kitty keyboard flags, for a program that asked for any
+p.RequestColors(slots...)     // ask for colours; each answer is a tml.ColorReport
 p.Unchanged()                 // inside Update: this message changed nothing, so paint no frame
 ```
 
@@ -76,8 +94,14 @@ tml.ProgramOptions{
     Width, Height int               // a fixed size; zero follows the terminal
     Env       func(string) string   // the environment that says what the terminal shows
     TooltipDelay time.Duration      // the rest before a tooltip shows; zero is one second, negative is never
+    Keyboard  int                   // kitty keyboard flags to ask for: the term.Keys values
+    Focus     bool                  // deliver tml.Focus
+    Graphemes bool                  // turn on the measure by grapheme cluster, and deliver its tml.ModeReport
+    Scheme    bool                  // deliver tml.Scheme
 }
 ```
+
+The last four are a conversation with the terminal, so a program with no input has none of them. A program that ends waits a moment for an answer still on its way. An answer that came later is typed into the shell.
 
 The program shows a control's `tooltip` once the pointer rests on the control for `TooltipDelay`. It does this for an app that keeps the pointer values for itself too. See docs/widgets.md §Tooltips.
 

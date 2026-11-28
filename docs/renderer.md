@@ -57,11 +57,15 @@ Wrapping breaks at spaces and after hyphens, and inside a word only when the wor
 
 Colours follow the profile of the terminal. An RGB colour becomes the nearest palette colour, or the nearest base colour, where the terminal shows no more. `NO_COLOR` keeps the attributes and drops the colours.
 
+Terminals do not agree on the width of a cluster of several code points. After each the writer states the column of the next cell, so a terminal that disagrees moves no other cell of the row.
+
+A style carries the shape and the colour of its underline (`Style.Underlined`). The writer spells them as SGR sub-parameters.
+
 An image is not a cell. A widget places its escape sequence over a region. The writer sends it when the set of images changes, after it clears the ones.
 
 ## Input
 
-`term.Decoder` turns the bytes a terminal sends. It reads the legacy sequences, the modified forms, the kitty form and SGR pointer reports. A sequence that arrives in pieces waits for its rest. A lone ESC becomes the escape key once nothing followed it.
+`term.Decoder` turns the bytes a terminal sends. It reads the legacy sequences, the modified forms, the kitty form and SGR pointer reports. It also reads what a terminal answers: a mode, a colour, the colour scheme and the keyboard flags. A sequence that arrives in pieces waits for its rest. A lone ESC becomes the escape key once nothing followed it.
 
 ## Text for a test
 
