@@ -268,11 +268,8 @@ func (d *Decoder) csi(p []byte, final bool) (any, int) {
 	return nil, used
 }
 
-// The modes whose reports mean something to a program.
-const (
-	modeGraphemes = 2027
-	schemeReport  = 997
-)
+// schemeReport is the status report that carries the terminal's colour scheme.
+const schemeReport = 997
 
 // report reads an answer the terminal sent to a question: a mode, its colour scheme, its key reports, or itself.
 func report(body string, last byte) any {
