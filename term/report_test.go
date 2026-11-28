@@ -146,14 +146,14 @@ func TestAScreenWriterSaysWhereTheNextCellIsAfterACluster(t *testing.T) {
 }
 
 func TestStylesSpellTheShapeAndColourOfAnUnderline(t *testing.T) {
-	curly := cell.Style{}.Underlined(cell.LineCurly, cell.RGB(255, 0, 0))
+	curly := cell.Style{}.Underlined(cell.StrokeCurly, cell.RGB(255, 0, 0))
 	assert.Equal(t, "\x1b[4:3;58:2::255:0:0mx\x1b[m", row("x", curly, 1).Encode(cell.TrueColor))
 	assert.Contains(t, row("x", curly, 1).Encode(cell.ANSI256), "\x1b[4:3;58:5:", "a palette colour where the terminal has no other")
 	assert.Equal(t, "\x1b[4:3mx\x1b[m", row("x", curly, 1).Encode(cell.NoColor))
-	single := cell.Style{}.Underlined(cell.LineSingle, cell.Indexed(4))
+	single := cell.Style{}.Underlined(cell.StrokeSingle, cell.Indexed(4))
 	assert.Equal(t, "\x1b[4;58:5:4mx\x1b[m", row("x", single, 1).Encode(cell.TrueColor))
 
-	over := curly.Over(cell.Style{}.Underlined(cell.LineDashed, cell.Indexed(2)))
+	over := curly.Over(cell.Style{}.Underlined(cell.StrokeDashed, cell.Indexed(2)))
 	assert.Equal(t, curly, over, "a shape and a colour that are stated win")
 	assert.Equal(t, curly, cell.Style{}.Over(curly), "a style that states neither keeps what is beneath")
 }

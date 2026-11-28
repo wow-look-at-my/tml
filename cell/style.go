@@ -22,28 +22,28 @@ type Style struct {
 	// on and off are the attributes this style states. An attribute in neither is inherited.
 	on, off Attr
 	Link    string
-	// Line is the shape of the underline, for a style with Underline on. The zero value is the plain line.
-	Line Line
-	// LineColor is the underline's own colour. Unset draws it in the text colour.
-	LineColor Color
+	// Stroke is the shape of the underline, for a style with Underline on. The zero value is the plain line.
+	Stroke Stroke
+	// StrokeColor is the underline's own colour. Unset draws it in the text colour.
+	StrokeColor Color
 }
 
-// Line is the shape of an underline.
-type Line uint8
+// Stroke is the shape of an underline.
+type Stroke uint8
 
 const (
-	LineDefault Line = iota
-	LineSingle
-	LineDouble
-	LineCurly
-	LineDotted
-	LineDashed
+	StrokeDefault Stroke = iota
+	StrokeSingle
+	StrokeDouble
+	StrokeCurly
+	StrokeDotted
+	StrokeDashed
 )
 
 // Underlined returns the style with an underline of the given shape and colour.
-func (s Style) Underlined(shape Line, color Color) Style {
+func (s Style) Underlined(shape Stroke, color Color) Style {
 	s = s.With(Underline, true)
-	s.Line, s.LineColor = shape, color
+	s.Stroke, s.StrokeColor = shape, color
 	return s
 }
 
@@ -98,11 +98,11 @@ func (s Style) Over(base Style) Style {
 	if s.Link != "" {
 		out.Link = s.Link
 	}
-	if s.Line != LineDefault {
-		out.Line = s.Line
+	if s.Stroke != StrokeDefault {
+		out.Stroke = s.Stroke
 	}
-	if s.LineColor.IsSet() {
-		out.LineColor = s.LineColor
+	if s.StrokeColor.IsSet() {
+		out.StrokeColor = s.StrokeColor
 	}
 	return out
 }

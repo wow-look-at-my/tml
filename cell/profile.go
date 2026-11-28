@@ -93,15 +93,15 @@ func sgrParams(s Style, profile Profile) string {
 	} {
 		switch {
 		case s.on&attr.bit == 0:
-		case attr.bit == Underline && s.Line > LineSingle:
+		case attr.bit == Underline && s.Stroke > StrokeSingle:
 			// A shape is a sub-parameter, which a terminal that knows none reads as the plain line.
-			params = append(params, "4:"+strconv.Itoa(int(s.Line)))
+			params = append(params, "4:"+strconv.Itoa(int(s.Stroke)))
 		default:
 			params = append(params, attr.code)
 		}
 	}
-	if profile != NoColor && s.on&Underline != 0 && s.LineColor.IsSet() {
-		params = append(params, lineColorParams(s.LineColor, profile))
+	if profile != NoColor && s.on&Underline != 0 && s.StrokeColor.IsSet() {
+		params = append(params, lineColorParams(s.StrokeColor, profile))
 	}
 	if profile != NoColor {
 		if s.Fg.IsSet() {
