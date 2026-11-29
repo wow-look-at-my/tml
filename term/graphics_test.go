@@ -60,9 +60,9 @@ func TestAScreenSendsALargePictureInPieces(t *testing.T) {
 		case i == 0:
 			assert.Equal(t, "a=t,f=32,i=9,q=2,m=1", keys, "the keys go out one time, and say that more follows")
 		case i == len(pieces)-1:
-			assert.Equal(t, "m=0", keys)
+			assert.Equal(t, "a=t,q=2,m=0", keys)
 		default:
-			assert.Equal(t, "m=1", keys)
+			assert.Equal(t, "a=t,q=2,m=1", keys, "a later piece says again what the command does, and no more")
 		}
 		payload.WriteString(body)
 	}
