@@ -31,6 +31,7 @@ A program whose options ask for them also delivers what the terminal says about 
 tml.Focus           the terminal window gained or lost the focus
 tml.Scheme          the terminal shows a dark or a light colour scheme, now and after each change
 tml.ColorReport     one colour of the terminal, in answer to p.RequestColors
+tml.ClipboardReport what the system clipboard holds, in answer to p.RequestClipboard
 tml.ModeReport      whether the terminal measures text by grapheme cluster (tml.GraphemeMode)
 tml.KeyboardReport  the kitty keyboard flags the terminal has on
 ```
@@ -56,8 +57,11 @@ p.SetDir(host, path)          // tell the terminal the working directory, with O
 p.Notify(title, body)         // ask for a desktop notification, with OSC 9 or OSC 777
 p.SetProgress(state, percent) // show progress on the terminal's window, with OSC 9;4
 p.Bell()                      // ring the terminal's bell
+p.SetPointer(shape)           // set the mouse pointer's shape, with OSC 22; the terminal's own comes back at the end
+p.Graphics(control, payload)  // send one kitty graphics command, for an image the host draws as placeholder cells
 p.SetKeyboard(flags)          // change the kitty keyboard flags, for a program that asked for any
 p.RequestColors(slots...)     // ask for colours; each answer is a tml.ColorReport
+p.RequestClipboard()          // ask what the clipboard holds, with OSC 52; the answer is a tml.ClipboardReport
 p.Unchanged()                 // inside Update: this message changed nothing, so paint no frame
 ```
 

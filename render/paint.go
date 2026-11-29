@@ -81,7 +81,8 @@ func Paint(box *layout.Box, parent cell.Canvas) {
 		// On a surface that places children at coordinates, a child covers what is beneath it, blank cells included.
 		covers := box.Name == "Canvas" || box.Name == "Grid"
 		for _, child := range box.Children {
-			if covers && child.Visibility != layout.Collapsed {
+			// A canvas is a layer. Each of its own children covers its cells, and the canvas covers no other.
+			if covers && child.Visibility != layout.Collapsed && child.Name != "Canvas" {
 				content.Erase(child.Rect.X, child.Rect.Y, child.Rect.W, child.Rect.H)
 			}
 			Paint(child, content)

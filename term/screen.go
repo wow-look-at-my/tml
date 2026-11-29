@@ -69,8 +69,8 @@ type Screen struct {
 	// drawn is how many rows an inline region takes on screen.
 	drawn int
 	b     strings.Builder
-	// titled, progressing and clustered say what Leave must put back.
-	titled, progressing, clustered bool
+	// titled, progressing, clustered and pointing say what Leave must put back.
+	titled, progressing, clustered, pointing bool
 }
 
 // NewScreen returns a screen that writes to out. Nothing is written until Enter.
@@ -146,8 +146,25 @@ func (s *Screen) restores() string {
 	if s.titled {
 		b.WriteString("\x1b[23;0t")
 	}
-	s.clustered, s.progressing, s.titled = false, false, false
+	if s.pointing {
+		b.WriteString("\x1b]22;\x1b\\")
+	}
+	s.clustered, s.progressing, s.titled, s.pointing = false, false, false, false
 	return b.String()
+}
+
+// Pointer sets the shape of the mouse pointer over the terminal, by its CSS name such as "text" or "pointer". An
+// empty name is the terminal's own shape. Leave puts that shape back.
+func (s *Screen) Pointer(shape string) error {
+	shape = strings.Map(func(r rune) rune {
+		if r == '-' || r >= 'a' && r <= 'z' {
+			return r
+		}
+		return -1
+	}, shape)
+	s.pointing = shape != ""
+	_, err := io.WriteString(s.out, "\x1b]22;"+shape+"\x1b\\")
+	return err
 }
 
 // Leave gives the terminal back. An inline region comes off the screen, and what was printed above it stays.
@@ -183,6 +200,12 @@ func (s *Screen) clears() string {
 // Clipboard sets the system clipboard to text with a later OSC. The terminal decides whether to honour it.
 func (s *Screen) Clipboard(text string) error {
 	_, err := io.WriteString(s.out, "\x1b]52;c;"+base64.StdEncoding.EncodeToString([]byte(text))+"\x07")
+	return err
+}
+
+// RequestClipboard asks the terminal what the system clipboard holds. The terminal decides whether to answer.
+func (s *Screen) RequestClipboard() error {
+	_, err := io.WriteString(s.out, "\x1b]52;c;?\x1b\\"+attributes)
 	return err
 }
 
@@ -254,6 +277,56 @@ func (s *Screen) Progress(state, percent int) error {
 func (s *Screen) Dir(host, path string) error {
 	u := url.URL{Scheme: "file", Host: host, Path: path}
 	_, err := io.WriteString(s.out, "\x1b]7;"+u.String()+"\x1b\\")
+	return err
+}
+
+// graphicsChunk is the most payload one graphics escape carries. The protocol sets the limit.
+const graphicsChunk = 4096
+
+// Graphics sends one command of the kitty graphics protocol. Its control keys, and a payload that goes out in
+// base64, in as many escapes as the protocol's limit asks for. A host that draws an image as placeholder cells
+// sends the picture this way, outside the frame.
+func (s *Screen) Graphics(control string, payload []byte) error {
+	control = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == ';' {
+			return -1
+		}
+		return r
+	}, control)
+	// A later piece says again what the command does and how quiet its answer is.
+	again := ""
+	for _, key := range strings.Split(control, ",") {
+		if strings.HasPrefix(key, "a=") || strings.HasPrefix(key, "q=") {
+			again += key + ","
+		}
+	}
+	encoded := base64.StdEncoding.EncodeToString(payload)
+	var b strings.Builder
+	for first := true; first || len(encoded) > 0; first = false {
+		chunk := encoded
+		if len(chunk) > graphicsChunk {
+			chunk = chunk[:graphicsChunk]
+		}
+		encoded = encoded[len(chunk):]
+		more := "0"
+		if len(encoded) > 0 {
+			more = "1"
+		}
+		b.WriteString("\x1b_G")
+		if first {
+			b.WriteString(control)
+			if len(encoded) > 0 {
+				b.WriteString(",m=1")
+			}
+		} else {
+			b.WriteString(again + "m=" + more)
+		}
+		if chunk != "" {
+			b.WriteString(";" + chunk)
+		}
+		b.WriteString("\x1b\\")
+	}
+	_, err := io.WriteString(s.out, b.String())
 	return err
 }
 

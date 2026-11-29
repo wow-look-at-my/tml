@@ -40,7 +40,7 @@ Two-pass measure/arrange. Implemented panels. Sizing is `auto`, fixed cells, or 
 
 A `Grid` track takes a range (`*[8..32]`), and `collapse` names the columns that give way, in order, when the grid is too narrow. A hidden column takes no width and no gap, and `render` skips a grid child with no area. See docs/language.md.
 
-`Canvas` positions children freely, and fills whatever it is offered rather than shrinking. A widget can name its own default anchor, which is how `<Popup>` centres itself.
+`Canvas` positions children freely, and fills whatever it is offered rather than shrinking. A widget can name its own default anchor, which is how `<Popup>` centres itself. `Canvas.beside` puts a child against an earlier one, on the side with room. A canvas on a canvas is a layer: only its children cover what is beneath.
 
 `Text` wraps by default. `path` cuts in the middle and keeps the last path element. A clipped Text keeps its line count however narrow it gets. A card that holds a log tail therefore keeps its height when one line runs long. Layout counts a wrapped Text's rows with the same `cell.Measure.Wrap` call the painter draws with.
 
@@ -75,6 +75,8 @@ A `Table` virtualizes itself. It takes every row as a `widget.Rows` (`widget/row
 
 Other content too long to lay out goes through `Scrollbox`'s `contentHeight`. The host hands over the rows on screen, and says how many there are in all. That takes a 10 000-row transcript from 758 ms a frame to a flat 7.2 ms. See docs/widgets.md.
 
+A menu with submenus is a `tml.Cascade` (`cascade.go`). It keeps the open menus of one menu, and takes the pointer, the keys and the clicks from the host. Each open menu is one `<Menu>`, a submenu beside the choice that opened it. See docs/widgets.md.
+
 A list of data-template items too long to lay out scrolls through `tml.Window` (`window.go`). `View.ItemHeight` measures one item with the engine. As a result, the host keeps no row count of its own. The window owns the position, both ends and the follow. Its `Slice` is the items and the `Scrollbox` offset. See docs/widgets.md.
 
 ## Parsing
@@ -104,6 +106,7 @@ The root is the importable package, so a host imports `github.com/wow-look-at-my
 - `tml.go` — the façade
 - `program.go` — `Program`, the loop that owns the terminal, and the `App` a host implements
 - `ui.go` — the focus ring, the pointer, and the events a host reads
+- `cascade.go` — `Cascade`, a menu and the submenus open from it
 - `cell/` — styles, colours, the cell buffer, the canvas, text measure and wrap, the SGR encoder
 - `term/` — raw mode and size, the input decoder, the frame-diffing screen writer
 - `input/` — the key, pointer, paste and resize values
