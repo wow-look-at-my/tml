@@ -203,6 +203,12 @@ func (s *Screen) Clipboard(text string) error {
 	return err
 }
 
+// RequestClipboard asks the terminal what the system clipboard holds. The terminal decides whether to answer.
+func (s *Screen) RequestClipboard() error {
+	_, err := io.WriteString(s.out, "\x1b]52;c;?\x1b\\"+attributes)
+	return err
+}
+
 // clean is text without the control characters that would end a sequence early.
 func clean(text string) string {
 	return strings.Map(func(r rune) rune {
@@ -287,6 +293,13 @@ func (s *Screen) Graphics(control string, payload []byte) error {
 		}
 		return r
 	}, control)
+	// A later piece says again what the command does and how quiet its answer is.
+	again := ""
+	for _, key := range strings.Split(control, ",") {
+		if strings.HasPrefix(key, "a=") || strings.HasPrefix(key, "q=") {
+			again += key + ","
+		}
+	}
 	encoded := base64.StdEncoding.EncodeToString(payload)
 	var b strings.Builder
 	for first := true; first || len(encoded) > 0; first = false {
@@ -306,7 +319,7 @@ func (s *Screen) Graphics(control string, payload []byte) error {
 				b.WriteString(",m=1")
 			}
 		} else {
-			b.WriteString("m=" + more)
+			b.WriteString(again + "m=" + more)
 		}
 		if chunk != "" {
 			b.WriteString(";" + chunk)

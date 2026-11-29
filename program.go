@@ -34,6 +34,8 @@ type (
 	ModeReport = input.ModeReport
 	// ColorReport is the terminal's answer to RequestColors.
 	ColorReport = input.ColorReport
+	// ClipboardReport is the terminal's answer to RequestClipboard.
+	ClipboardReport = input.Clipboard
 	// Scheme is the terminal's colour scheme. ProgramOptions.Scheme asks for it.
 	Scheme = input.Scheme
 	// KeyboardReport is the terminal's answer about its key reports. ProgramOptions.Keyboard asks for it.
@@ -323,6 +325,12 @@ func (p *Program) Graphics(control string, payload []byte) {
 // is a ColorReport message.
 func (p *Program) RequestColors(slots ...int) {
 	p.Send(screenMsg{write: func(s *term.Screen) error { return s.RequestColors(slots...) }, asks: len(slots) > 0})
+}
+
+// RequestClipboard asks the terminal what the system clipboard holds. A
+// terminal that keeps its clipboard to itself sends none.
+func (p *Program) RequestClipboard() {
+	p.Send(screenMsg{write: func(s *term.Screen) error { return s.RequestClipboard() }, asks: true})
 }
 
 // Done is closed when the program has ended and the terminal is restored.

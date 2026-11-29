@@ -3,6 +3,7 @@
 package term
 
 import (
+	"encoding/base64"
 	"strconv"
 	"strings"
 	"unicode"
@@ -288,7 +289,7 @@ func report(body string, last byte) any {
 	return nil
 }
 
-// stringReport reads a string the terminal sent. A colour is the only one a program asks for.
+// stringReport reads a string the terminal sent: a colour, or what its clipboard holds.
 func stringReport(kind byte, body string) any {
 	if kind != ']' {
 		return nil
@@ -296,6 +297,14 @@ func stringReport(kind byte, body string) any {
 	code, rest, _ := strings.Cut(body, ";")
 	slot := 0
 	switch code {
+	case "52":
+		// The selection it names, then the text in base64.
+		_, data, ok := strings.Cut(rest, ";")
+		text, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(data, "="))
+		if !ok || err != nil {
+			return nil
+		}
+		return input.Clipboard{Text: string(text)}
 	case "4":
 		index, spec, ok := strings.Cut(rest, ";")
 		n, err := strconv.Atoi(index)
