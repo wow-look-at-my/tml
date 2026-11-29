@@ -126,11 +126,8 @@ func (c *Cascade) Levels() sema.Value {
 	return sema.RecordListValue(records)
 }
 
-// Hover takes the pointer at a cell of the screen. The choice under it is marked, and a choice with a submenu
-// opens it. It reports whether the menus draw differently now.
-//
-// A pointer that goes from a choice towards its open submenu crosses other choices on the way. Those are not
-// marked, so the submenu stays. Rest marks the one the pointer stops on.
+// Hover takes the pointer at a cell of the screen. The choice under it is
+// marked, and a choice with a submenu opens it.
 func (c *Cascade) Hover(x, y int) bool {
 	c.atX, c.atY, c.pointed = x, y, true
 	return c.hover(x, y, true)

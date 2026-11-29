@@ -153,6 +153,77 @@ func TestACascadeOpensASubmenuBesideTheChoiceThePointerIsOn(t *testing.T) {
 	assert.Equal(t, []int{1, -1}, []int{r.menu.Selected(0), r.menu.Selected(1)})
 }
 
+// aimItems is a menu whose first choice opens a submenu that reaches under the other choices.
+func aimItems() []tml.MenuItem {
+	var sub []tml.MenuItem
+	for _, label := range strings.Split("a,b,c,d,e,f", ",") {
+		sub = append(sub, tml.MenuItem{Label: label, Action: label})
+	}
+	items := []tml.MenuItem{{Label: "Tools", Items: sub}}
+	for _, label := range strings.Split("x1,x2,x3,x4", ",") {
+		items = append(items, tml.MenuItem{Label: label, Action: label})
+	}
+	return items
+}
+
+// A pointer that goes from a choice down into its submenu crosses the choices under that choice. A menu that
+// marked each of them would close the submenu on the way to it.
+func TestACascadeKeepsASubmenuOpenWhileThePointerGoesTowardsIt(t *testing.T) {
+	r := newCascadeRig(t, 40, 10, 0, 0, aimItems())
+	// to moves the pointer to a cell, and draws the frame that follows.
+	to := func(x, y int) bool {
+		changed := r.menu.Hover(x, y)
+		r.lines()
+		return changed
+	}
+	open := func() {
+		t.Helper()
+		to(2, 1)
+		require.Equal(t, 2, r.menu.Depth(), "the pointer on the first choice opens its submenu")
+		require.Equal(t, "│ Tools > ││ a │", r.lines()[1], "the submenu starts at column 11")
+	}
+
+	// One row down and towards the submenu is on the way to it.
+	open()
+	assert.False(t, to(5, 2), "the choice on the way takes no mark")
+	assert.Equal(t, 2, r.menu.Depth())
+	assert.Equal(t, 0, r.menu.Selected(0))
+	assert.True(t, r.menu.Aiming())
+
+	// The pointer that stops there means that choice.
+	assert.True(t, r.menu.Rest())
+	assert.Equal(t, 1, r.menu.Selected(0))
+	assert.Equal(t, 1, r.menu.Depth(), "a choice with no submenu closes the one that was open")
+	assert.False(t, r.menu.Aiming())
+	assert.False(t, r.menu.Rest(), "a second rest changes nothing")
+
+	// Straight down is not towards the submenu.
+	open()
+	assert.True(t, to(2, 3))
+	assert.Equal(t, 2, r.menu.Selected(0))
+	assert.Equal(t, 1, r.menu.Depth())
+
+	// Far down is on the way while the pointer is near the submenu, and not while it is near where it started.
+	open()
+	assert.False(t, to(8, 5))
+	assert.True(t, to(4, 5))
+	assert.Equal(t, 4, r.menu.Selected(0))
+
+	// In the submenu the pointer marks its choices, and the choice that opened it keeps its mark.
+	open()
+	to(6, 3)
+	assert.True(t, to(12, 3))
+	assert.Equal(t, []int{0, 2}, []int{r.menu.Selected(0), r.menu.Selected(1)})
+	assert.False(t, r.menu.Aiming())
+
+	// A submenu on the left is aimed at the same way.
+	r = newCascadeRig(t, 30, 10, 19, 0, aimItems())
+	to(21, 1)
+	require.Equal(t, 2, r.menu.Depth())
+	assert.False(t, to(20, 2), "one row down and towards the submenu on the left")
+	assert.True(t, to(22, 2), "away from it, the choice takes the mark")
+}
+
 // The menus are a layer over the view. A menu covers its own cells, and the rest of the view shows.
 func TestACascadeIsALayerOverTheView(t *testing.T) {
 	r := newCascadeRig(t, 40, 8, 1, 0, cascadeItems())
