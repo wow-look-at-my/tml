@@ -86,6 +86,9 @@ func (c *Cascade) Items(depth int) []MenuItem { return c.levels[depth].items }
 // Selected is the marked choice of the menu at a depth, or negative.
 func (c *Cascade) Selected(depth int) int { return c.levels[depth].selected }
 
+// First is the choice on the first row of the menu at a depth.
+func (c *Cascade) First(depth int) int { return c.levels[depth].first }
+
 // Levels is the open menus as records, the root first, for an items control over a data template that holds one
 // <Menu>. The fields are id, title, items, submenus, selected, first, x, y, anchor and beside.
 func (c *Cascade) Levels() sema.Value {
@@ -259,8 +262,17 @@ func (c *Cascade) Scroll(event Event) bool {
 	if first == level.first {
 		return false
 	}
+	// The choices move under the pointer, so another is under it now. The frame on screen still has the one.
+	under := -1
+	if at, item := c.at(c.atX, c.atY); c.pointed && at == depth && item >= 0 {
+		under = item + first - level.first
+	}
 	// A submenu is against the row of the choice that opened it, and that row moves.
 	level.first, c.levels = first, c.levels[:depth+1]
+	if under >= 0 {
+		c.point(depth, under)
+	}
+	c.aim.set = false
 	return true
 }
 

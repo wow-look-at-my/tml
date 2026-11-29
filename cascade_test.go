@@ -362,4 +362,9 @@ func TestACascadeKeepsTheMarkInViewInAMenuWithMoreChoicesThanRows(t *testing.T) 
 	picked := r.click(0, 0)
 	require.NotNil(t, picked)
 	assert.Equal(t, "c", picked.Action)
+
+	// The choices move under a pointer that stays, and the one that comes under it takes the mark.
+	assert.Equal(t, []int{2, 2}, []int{r.menu.First(0), r.menu.Selected(0)})
+	assert.True(t, wheel(1))
+	assert.Equal(t, []int{3, 3}, []int{r.menu.First(0), r.menu.Selected(0)})
 }
