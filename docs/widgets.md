@@ -336,6 +336,8 @@ if row, ok := strings.CutPrefix(event.Part, "toggle:"); ok {
 | `Spinner` | `kind`, `color` | It animates itself; see [Animation](#animation). |
 | `Badge` | `label` | A padded chip. |
 
+A `Rule` asks for one cell and stretches over the row or column its parent settled on. A vertical rule beside wrapped text is as tall as the text. Along a stack's own axis it takes the leftover, as `*` does. An explicit `width` or `height` wins.
+
 A `Sparkline` is one row unless the element says otherwise. With a `height` it fills every row it is given: a bar fills whole cells from the bottom. A partial block is its top.
 
 ```xml
