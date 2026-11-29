@@ -22,6 +22,29 @@ type Style struct {
 	// on and off are the attributes this style states. An attribute in neither is inherited.
 	on, off Attr
 	Link    string
+	// Stroke is the shape of the underline, for a style with Underline on. The zero value is the plain line.
+	Stroke Stroke
+	// StrokeColor is the underline's own colour. Unset draws it in the text colour.
+	StrokeColor Color
+}
+
+// Stroke is the shape of an underline.
+type Stroke uint8
+
+const (
+	StrokeDefault Stroke = iota
+	StrokeSingle
+	StrokeDouble
+	StrokeCurly
+	StrokeDotted
+	StrokeDashed
+)
+
+// Underlined returns the style with an underline of the given shape and colour.
+func (s Style) Underlined(shape Stroke, color Color) Style {
+	s = s.With(Underline, true)
+	s.Stroke, s.StrokeColor = shape, color
+	return s
 }
 
 // Foreground returns the style with a text colour.
@@ -74,6 +97,12 @@ func (s Style) Over(base Style) Style {
 	out.off = (base.off &^ s.on) | s.off
 	if s.Link != "" {
 		out.Link = s.Link
+	}
+	if s.Stroke != StrokeDefault {
+		out.Stroke = s.Stroke
+	}
+	if s.StrokeColor.IsSet() {
+		out.StrokeColor = s.StrokeColor
 	}
 	return out
 }

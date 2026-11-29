@@ -5,12 +5,14 @@ package term
 import (
 	"encoding/base64"
 	"io"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/wow-look-at-my/tml/cell"
+	"github.com/wow-look-at-my/tml/input"
 )
 
 // Options say how a Screen uses the terminal.
@@ -23,9 +25,38 @@ type Options struct {
 	Paste bool
 	// Focus asks to be told when the terminal window gains or loses the focus.
 	Focus bool
+	// Keyboard is the flags of the kitty keyboard protocol to ask for. Zero leaves the terminal's keys as they are.
+	Keyboard int
+	// Graphemes asks whether the terminal measures text by grapheme cluster, and turns that on where it can.
+	Graphemes bool
+	// Scheme asks which colour scheme the terminal shows, and to be told when it changes.
+	Scheme bool
 	// Profile is how much colour the terminal shows.
 	Profile cell.Profile
 }
+
+// The flags of the kitty keyboard protocol.
+const (
+	// KeysDisambiguate reports escape, and a key held with ctrl or alt, in a form no other key shares.
+	KeysDisambiguate = 1 << iota
+	// KeysEvents reports a key that repeats and a key that is released.
+	KeysEvents
+	// KeysAlternates reports the shifted key and the key of the US layout.
+	KeysAlternates
+	// KeysAll reports every key as a sequence, the keys that type text included.
+	KeysAll
+	// KeysText reports the text a key types beside the key.
+	KeysText
+)
+
+// The states of a progress report.
+const (
+	ProgressNone = iota
+	ProgressRunning
+	ProgressError
+	ProgressUnknown
+	ProgressPaused
+)
 
 // Screen draws frames on a terminal. It keeps the last frame, and writes only the cells that changed.
 type Screen struct {
@@ -38,6 +69,8 @@ type Screen struct {
 	// drawn is how many rows an inline region takes on screen.
 	drawn int
 	b     strings.Builder
+	// titled, progressing and clustered say what Leave must put back.
+	titled, progressing, clustered bool
 }
 
 // NewScreen returns a screen that writes to out. Nothing is written until Enter.
@@ -64,8 +97,17 @@ func (s *Screen) modes(set string) string {
 	if s.opts.Focus {
 		b.WriteString("\x1b[?1004" + set)
 	}
+	if s.opts.Scheme {
+		b.WriteString("\x1b[?2031" + set)
+	}
 	return b.String()
 }
+
+// attributes asks the terminal for its device attributes. The answer follows the answers to every earlier question.
+const attributes = "\x1b[c"
+
+// Asks reports whether Enter asks the terminal a question.
+func (s *Screen) Asks() bool { return s.opts.Keyboard > 0 || s.opts.Graphemes || s.opts.Scheme }
 
 // Enter takes the terminal: the alternate screen unless inline, a hidden cursor, and the reports the options ask for.
 func (s *Screen) Enter() error {
@@ -73,13 +115,44 @@ func (s *Screen) Enter() error {
 	if !s.opts.Inline {
 		seq = "\x1b[?1049h\x1b[H\x1b[2J" + seq
 	}
+	if s.opts.Keyboard > 0 {
+		seq += "\x1b[>" + strconv.Itoa(s.opts.Keyboard) + "u\x1b[?u"
+	}
+	if s.opts.Graphemes {
+		seq += "\x1b[?2027$p"
+	}
+	if s.opts.Scheme {
+		seq += "\x1b[?996n"
+	}
+	if s.Asks() {
+		seq += attributes
+	}
 	_, err := io.WriteString(s.out, seq)
 	return err
 }
 
+// restores is what puts back the state the program changed outside the frame.
+func (s *Screen) restores() string {
+	var b strings.Builder
+	if s.opts.Keyboard > 0 {
+		b.WriteString("\x1b[<u")
+	}
+	if s.clustered {
+		b.WriteString("\x1b[?2027l")
+	}
+	if s.progressing {
+		b.WriteString("\x1b]9;4;0;0\x1b\\")
+	}
+	if s.titled {
+		b.WriteString("\x1b[23;0t")
+	}
+	s.clustered, s.progressing, s.titled = false, false, false
+	return b.String()
+}
+
 // Leave gives the terminal back. An inline region comes off the screen, and what was printed above it stays.
 func (s *Screen) Leave() error {
-	seq := s.modes("l") + "\x1b[?25h"
+	seq := s.restores() + s.modes("l") + "\x1b[?25h"
 	if s.opts.Inline {
 		seq = "\r\x1b[J" + s.clears() + seq
 	} else {
@@ -113,16 +186,93 @@ func (s *Screen) Clipboard(text string) error {
 	return err
 }
 
-// Title names the terminal's window with a later OSC. A control character
-// in text would end the sequence early, so each is left out.
-func (s *Screen) Title(text string) error {
-	clean := strings.Map(func(r rune) rune {
+// clean is text without the control characters that would end a sequence early.
+func clean(text string) string {
+	return strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return -1
 		}
 		return r
 	}, text)
-	_, err := io.WriteString(s.out, "\x1b]2;"+clean+"\x07")
+}
+
+// Title names the terminal's window with a later OSC. The first call saves the name the window had, and Leave
+// puts that name back.
+func (s *Screen) Title(text string) error {
+	seq := "\x1b]2;" + clean(text) + "\x07"
+	if !s.titled {
+		s.titled = true
+		seq = "\x1b[22;0t" + seq
+	}
+	_, err := io.WriteString(s.out, seq)
+	return err
+}
+
+// SetKeyboard changes the key reports the terminal sends. It does nothing on a screen that asked for none.
+func (s *Screen) SetKeyboard(flags int) error {
+	if s.opts.Keyboard <= 0 {
+		return nil
+	}
+	_, err := io.WriteString(s.out, "\x1b[="+strconv.Itoa(flags)+";1u")
+	return err
+}
+
+// Clusters turns on the terminal's measure of text by grapheme cluster. Leave turns it off again.
+func (s *Screen) Clusters() error {
+	s.clustered = true
+	_, err := io.WriteString(s.out, "\x1b[?2027h")
+	return err
+}
+
+// Bell rings the terminal's bell.
+func (s *Screen) Bell() error {
+	_, err := io.WriteString(s.out, "\x07")
+	return err
+}
+
+// Notify asks the terminal for a desktop notification. An empty title leaves the terminal to pick one.
+func (s *Screen) Notify(title, body string) error {
+	title, body = clean(title), clean(body)
+	seq := "\x1b]9;" + body + "\x1b\\"
+	// A body that starts with a number and a semicolon reads as another command in the short form.
+	if digits := strings.TrimLeft(body, "0123456789"); title != "" || (digits != body && strings.HasPrefix(digits, ";")) {
+		seq = "\x1b]777;notify;" + strings.ReplaceAll(title, ";", ":") + ";" + body + "\x1b\\"
+	}
+	_, err := io.WriteString(s.out, seq)
+	return err
+}
+
+// Progress shows how far a task is on the terminal's window: one of the Progress states, and a percentage.
+func (s *Screen) Progress(state, percent int) error {
+	s.progressing = state != ProgressNone
+	percent = min(max(percent, 0), 100)
+	_, err := io.WriteString(s.out, "\x1b]9;4;"+strconv.Itoa(state)+";"+strconv.Itoa(percent)+"\x1b\\")
+	return err
+}
+
+// Dir tells the terminal the directory the program works in, on the named host.
+func (s *Screen) Dir(host, path string) error {
+	u := url.URL{Scheme: "file", Host: host, Path: path}
+	_, err := io.WriteString(s.out, "\x1b]7;"+u.String()+"\x1b\\")
+	return err
+}
+
+// RequestColors asks the terminal for colours: a palette index, or one of the input.Slot values.
+func (s *Screen) RequestColors(slots ...int) error {
+	var b strings.Builder
+	for _, slot := range slots {
+		switch {
+		case slot >= 0 && slot <= 255:
+			b.WriteString("\x1b]4;" + strconv.Itoa(slot) + ";?\x1b\\")
+		case slot >= input.SlotCursor && slot <= input.SlotForeground:
+			b.WriteString("\x1b]" + strconv.Itoa(9-slot) + ";?\x1b\\")
+		}
+	}
+	if b.Len() == 0 {
+		return nil
+	}
+	b.WriteString(attributes)
+	_, err := io.WriteString(s.out, b.String())
 	return err
 }
 
@@ -162,7 +312,7 @@ func (s *Screen) full(frame *cell.Buffer) {
 		if repaint {
 			if used := frame.Used(y); used > 0 {
 				s.moveTo(0, y)
-				frame.WriteRow(&s.b, y, 0, used, s.opts.Profile)
+				frame.WriteRowPlaced(&s.b, y, 0, used, s.opts.Profile)
 			}
 			continue
 		}
@@ -198,7 +348,7 @@ func (s *Screen) changed(frame *cell.Buffer, y int) {
 			start--
 		}
 		s.moveTo(start, y)
-		frame.WriteRow(&s.b, y, start, end, s.opts.Profile)
+		frame.WriteRowPlaced(&s.b, y, start, end, s.opts.Profile)
 		x = end
 	}
 }
@@ -219,7 +369,7 @@ func (s *Screen) inline(frame *cell.Buffer) {
 			continue
 		}
 		used := frame.Used(y)
-		frame.WriteRow(&s.b, y, 0, used, s.opts.Profile)
+		frame.WriteRowPlaced(&s.b, y, 0, used, s.opts.Profile)
 		// A row that fills the width leaves nothing to erase, and an erase there would take its last cell.
 		if used < frame.W {
 			s.b.WriteString("\x1b[K")
