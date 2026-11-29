@@ -38,6 +38,11 @@ func TestAProgramHasTheConversationItsOptionsAskFor(t *testing.T) {
 	run.typeBytes(t, "\x1b]11;rgb:0000/0000/0000\x07\x1b[?62c")
 	assert.Equal(t, tml.ColorReport{Slot: input.SlotBackground}, waitFor[tml.ColorReport](t, run.app.got))
 
+	run.program.RequestClipboard()
+	wrote(t, run, "\x1b]52;c;?\x1b\\\x1b[c", "the clipboard is asked for the same way")
+	run.typeBytes(t, "\x1b]52;c;aGVsZA==\x1b\\\x1b[?62c")
+	assert.Equal(t, tml.ClipboardReport{Text: "held"}, waitFor[tml.ClipboardReport](t, run.app.got))
+
 	run.program.SetKeyboard(term.KeysDisambiguate | term.KeysEvents)
 	run.program.Bell()
 	run.program.Notify("", "done")

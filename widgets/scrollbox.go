@@ -151,7 +151,7 @@ func (s *scrollbox) fadeRow(c cell.Canvas, row, width, depth, band int) {
 	c.Restyle(0, row, width, 1, func(drawn cell.Cell) cell.Style {
 		style := drawn.Style
 		// A blank has no glyph to fade, unless an attribute makes the blank itself visible.
-		if drawn.Text == " " && !style.Has(cell.Underline) && !style.Has(cell.Reverse) && !style.Has(cell.Strikethrough) {
+		if drawn.Text == " " && !style.Has(cell.Underline) && !style.Has(cell.Reverse) && !style.Has(cell.Strikethrough) && !style.Has(cell.Overline) {
 			return style
 		}
 		from := style.Fg

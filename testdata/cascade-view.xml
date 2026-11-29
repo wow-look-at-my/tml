@@ -1,0 +1,26 @@
+<Component xmlns="urn:tml:v1" name="App">
+	<Property name="menus" type="record[]" default=""/>
+	<DataTemplate name="MenuLevel">
+		<Property name="id" type="string" required="true"/>
+		<Property name="title" type="string" default=""/>
+		<Property name="items" type="string[]" default=""/>
+		<Property name="submenus" type="string[]" default=""/>
+		<Property name="selected" type="int" default="-1"/>
+		<Property name="first" type="int" default="0"/>
+		<Property name="x" type="int" default="0"/>
+		<Property name="y" type="int" default="0"/>
+		<Property name="anchor" type="string" default="topLeft"/>
+		<Property name="beside" type="string" default=""/>
+		<Template>
+			<Menu id="{id}" action="menu" title="{title}" items="{items}" submenus="{submenus}"
+				selected="{selected}" first="{first}"
+				Canvas.x="{x}" Canvas.y="{y}" Canvas.anchor="{anchor}" Canvas.beside="{beside}"/>
+		</Template>
+	</DataTemplate>
+	<Template>
+		<Canvas>
+			<Text Canvas.y="6">the view under the menus</Text>
+			<Canvas itemsSource="{menus}" itemTemplate="MenuLevel"/>
+		</Canvas>
+	</Template>
+</Component>

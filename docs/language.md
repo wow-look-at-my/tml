@@ -192,6 +192,17 @@ A canvas takes all the space it is offered. One that shrank to its content leave
 
 A child that says nothing sits where its own default anchor puts it, which is how `<Popup>` lands in the middle without being told to. Children paint in document order, so a dialog written last is the one on top.
 
+`Canvas.beside` names the `id` of an earlier child, and puts this child against it. The child sits on its right where the canvas has room, else on its left. `Canvas.y` then counts rows from the top of that child, and `Canvas.x` is a gap between the two. The anchor has no say. A submenu sits beside its menu this way:
+
+```xml
+<Canvas>
+    <Menu id="menu" items="{choices}" submenus="1" Canvas.x="4" Canvas.y="2"/>
+    <Menu id="more" items="{more}" Canvas.beside="menu" Canvas.y="1"/>
+</Canvas>
+```
+
+A canvas written on a canvas is a layer. It covers nothing itself, and each of its children covers its own cells. That is how an items control puts its items over a view: the menus of [a cascade](widgets.md#controls) are such a layer.
+
 ### Grid
 
 ```xml

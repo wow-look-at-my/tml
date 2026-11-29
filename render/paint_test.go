@@ -80,6 +80,16 @@ func TestACanvasChildCoversWhatIsBeneathIt(t *testing.T) {
 	assert.Equal(t, "X   XX", row(buf, 0), "the empty box erases the cells of its own rect only")
 }
 
+// A canvas fills what it is offered. One that covered every cell could never be a layer over a view.
+func TestACanvasOnACanvasCoversOnlyWhereItsChildrenDo(t *testing.T) {
+	buf := paintTree(t, el("Canvas", nil,
+		text("XXXXXX"),
+		el("Canvas", nil, el("Box", map[string]string{"width": "2", "height": "1", "Canvas.x": "3"})),
+	), 6, 1)
+
+	assert.Equal(t, "XXX  X", row(buf, 0), "the layer shows the view, and its child erases the cells of its own rect")
+}
+
 func TestAGridChildCoversWhatIsBeneathIt(t *testing.T) {
 	spanning := gridCell("XXXXXX", "0", "0")
 	spanning.Attrs["Grid.columnSpan"] = sema.StringValue("2")

@@ -34,6 +34,8 @@ type (
 	ModeReport = input.ModeReport
 	// ColorReport is the terminal's answer to RequestColors.
 	ColorReport = input.ColorReport
+	// ClipboardReport is the terminal's answer to RequestClipboard.
+	ClipboardReport = input.Clipboard
 	// Scheme is the terminal's colour scheme. ProgramOptions.Scheme asks for it.
 	Scheme = input.Scheme
 	// KeyboardReport is the terminal's answer about its key reports. ProgramOptions.Keyboard asks for it.
@@ -307,10 +309,28 @@ func (p *Program) SetDir(host, path string) {
 	p.outside(func(s *term.Screen) error { return s.Dir(host, path) })
 }
 
+// SetPointer sets the shape of the mouse pointer over the terminal, by its
+// CSS name.
+func (p *Program) SetPointer(shape string) {
+	p.outside(func(s *term.Screen) error { return s.Pointer(shape) })
+}
+
+// Graphics sends one command of the kitty graphics protocol to the terminal,
+// ahead of the next frame. control is the command's keys.
+func (p *Program) Graphics(control string, payload []byte) {
+	p.outside(func(s *term.Screen) error { return s.Graphics(control, payload) })
+}
+
 // RequestColors asks the terminal for colours: a palette index, or one of the input.Slot values. Each answer
 // is a ColorReport message.
 func (p *Program) RequestColors(slots ...int) {
 	p.Send(screenMsg{write: func(s *term.Screen) error { return s.RequestColors(slots...) }, asks: len(slots) > 0})
+}
+
+// RequestClipboard asks the terminal what the system clipboard holds. A
+// terminal that keeps its clipboard to itself sends none.
+func (p *Program) RequestClipboard() {
+	p.Send(screenMsg{write: func(s *term.Screen) error { return s.RequestClipboard() }, asks: true})
 }
 
 // Done is closed when the program has ended and the terminal is restored.

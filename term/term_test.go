@@ -117,7 +117,7 @@ func TestDecoderReadsAPasteAsOneValue(t *testing.T) {
 
 func TestDecoderReadsFocusAndDropsReports(t *testing.T) {
 	assert.Equal(t, []any{input.Focus{Gained: true}, input.Focus{Gained: false}}, decode("\x1b[I\x1b[O"))
-	assert.Empty(t, decode("\x1b[>1;10;0c\x1b[12;40R\x1b]52;c;aGk=\x07\x1b_Gi=1;OK\x1b\\\x1bP1$r\x1b\\\x1b[8;24;80t"),
+	assert.Empty(t, decode("\x1b[>1;10;0c\x1b[12;40R\x1b]2;a title\x07\x1b_Gi=1;OK\x1b\\\x1bP1$r\x1b\\\x1b[8;24;80t"),
 		"an answer that is no report a program reads is dropped")
 	assert.Equal(t, []string{"f3"}, keystrokes(decode("\x1b[1;1R")), "F3 is told apart from a cursor report")
 	assert.Empty(t, decode("\x1b[99~\x1b[x"), "a sequence that names nothing is dropped")
