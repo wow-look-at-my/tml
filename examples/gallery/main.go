@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/wow-look-at-my/tml"
+	"github.com/wow-look-at-my/tml/cell"
 	"github.com/wow-look-at-my/tml/sema"
+	"github.com/wow-look-at-my/tml/widget"
 )
 
 //go:embed ui
@@ -31,6 +33,17 @@ var steps = []string{
 	"test|09:12|done",
 	"deploy|09:20|running",
 }
+
+// rich is one line in several styles: names from the theme, and a colour of the program's own.
+var rich = widget.NewRuns([][]widget.Run{{
+	{Text: "RichText: "},
+	{Text: "named", Style: "title"},
+	{Text: " styles, "},
+	{Text: "quiet", Style: "muted"},
+	{Text: " ones and "},
+	{Text: "raw", Raw: cell.Style{Fg: cell.Indexed(2)}, HasRaw: true},
+	{Text: " colours in one line"},
+}})
 
 type model struct {
 	view *tml.View
@@ -290,6 +303,7 @@ func (m *model) Props() tml.Props {
 		"tree":        sema.StringValue(strings.Join(m.tree(), ",")),
 		"step":        sema.StringValue(strconv.Itoa(m.step)),
 		"confirming":  sema.BoolValue(m.confirming),
+		"rich":        rich.Value(),
 	}
 }
 

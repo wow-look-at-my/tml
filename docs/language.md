@@ -293,7 +293,7 @@ tooltip      the surface of a tooltip
 tooltipText  the text of a tooltip
 ```
 
-A widget written in Go takes its colours the same way. `widget.Context.Color("color")` reads an attribute that names a theme colour. `widget.Context.Theme.Named("accent")` reads a colour by name. `View.Theme()` gives a host the same palette.
+A widget written in Go takes its colours the same way. `widget.Context.Color("color")` reads an attribute that names a theme colour. `widget.Context.Theme.Named("accent")` reads a colour by name. `widget.Context.Style("code")` reads a named style. `View.Theme()` gives a host the same palette.
 
 ## Widgets
 

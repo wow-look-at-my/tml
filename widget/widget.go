@@ -2,6 +2,7 @@
 package widget
 
 import (
+	"fmt"
 	"io/fs"
 	"sort"
 
@@ -145,6 +146,17 @@ type Context struct {
 	Measure Measurer
 	// Frame is the animation step the engine is on; a widget that animates draws it, others ignore it.
 	Frame int
+	// Styles resolves a named style of the view's themes to what it paints with. Nil knows no style.
+	Styles func(name string) (cell.Style, error)
+}
+
+// Style reads a named style of the view's themes: its colours and text attributes. A name no theme declares is an
+// error.
+func (c Context) Style(name string) (cell.Style, error) {
+	if c.Styles == nil {
+		return cell.Style{}, fmt.Errorf("unknown style %q", name)
+	}
+	return c.Styles(name)
 }
 
 // Color reads an attribute that takes a theme colour. An attribute with no value is no colour. A colour written in

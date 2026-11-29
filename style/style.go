@@ -126,6 +126,15 @@ func resolveTokens(raw string, tokens map[string]string) (string, error) {
 	return b.String(), nil
 }
 
+// Paint is what the named style paints with: its colours and text attributes. An unknown name is an error.
+func (s *Sheet) Paint(named string) (cell.Style, error) {
+	if _, ok := s.styles[named]; !ok {
+		return cell.Style{}, fmt.Errorf("unknown style %q", named)
+	}
+	resolved, err := s.Resolve(named, nil)
+	return resolved.Paint, err
+}
+
 // Resolve builds the finished style for an element: the named style when the element names a style.
 func (s *Sheet) Resolve(named string, inline map[string]string) (Resolved, error) {
 	attrs := map[string]string{}

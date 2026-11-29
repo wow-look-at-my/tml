@@ -28,7 +28,8 @@ func Library() *widget.Registry {
 		BindFactory("Sparkline", factory(newSparkline, sparklineAttrs)).
 		BindFactory("Badge", factory(newBadge, badgeAttrs)).
 		BindFactory("IconLabel", factory(newIconLabel, iconLabelAttrs)).
-		BindFactory("Tabs", factory(newTabs, tabsAttrs))
+		BindFactory("Tabs", factory(newTabs, tabsAttrs)).
+		BindFactory("RichText", factory(newRichText, richTextAttrs))
 }
 
 // Names lists every element the library binds, for documentation and for a host that wants to know what it is getting.

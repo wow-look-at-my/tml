@@ -297,6 +297,29 @@ A `Sparkline` is one row unless the element says otherwise. With a `height` it f
 
 The icon is `iconWidth` cells wide and one row high, then `gap` blank cells. A row too narrow for both keeps the label and leaves the icon out. With no `icon`, or with `protocol="link"`, it is the label alone.
 
+A `RichText` draws lines in several styles. A `Text` takes one style for the whole element. The host builds the lines as a `widget.Runs`, each line a list of `widget.Run`, and passes `runs.Value()` in `Props`:
+
+```go
+answer := widget.NewRuns([][]widget.Run{{
+    {Text: "call "}, {Text: "frobnicate()", Style: "md.code"}, {Text: " first"},
+}})
+props["answer"] = answer.Value()
+```
+
+```xml
+<RichText runs="{answer}"/>
+<RichText runs="{screen}" wrap="false"/>
+```
+
+| Attribute | Default | Notes |
+| --- | --- | --- |
+| `runs` | none | Required. A `widget.Runs`; any other value is an error on the attribute. |
+| `wrap` | `true` | Wraps each line at the width, as a `Text` wraps. `false` draws one row per line, cut at the right edge. |
+
+A run's `Style` names a style of the view's themes, the name a `style` attribute takes, and lies over the element's own style. A name no theme declares fails the frame. `Raw` is a literal cell style, selected by `HasRaw` and laid over the named style. It is for colours that are the program's, such as the cells of a terminal emulator. The rule that a colour written in place fails the frame governs the document. A `Raw` the host hands over at run time is allowed.
+
+A wrapped line breaks where a `Text` holding the same string breaks, and a run's style follows its characters onto the next row. The measured height is the rows drawn. An empty line is one blank row, and an empty `Runs` draws nothing and measures zero. A widget of your own reads a named style the same way, with `widget.Context.Style`.
+
 Nothing in the library holds state of its own. Every one of them draws what its attributes say, which is why the host's model stays the only place anything is true. The element that moves is a `Spinner`. It moves because the engine counts its frame. `examples/gallery` is all of them on one screen.
 
 ## Animation

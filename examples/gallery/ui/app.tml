@@ -30,6 +30,7 @@
 	<Property name="steps" type="string[]" default=""/>
 	<Property name="step" type="int" default="0"/>
 	<Property name="tree" type="string[]" default=""/>
+	<Property name="rich" type="string[]" default=""/>
 
 	<Property name="confirming" type="bool" default="false"/>
 
@@ -99,6 +100,7 @@
 							<Text>no colour either.</Text>
 							<Text style="muted">protocol="mosaic" forces one of them</Text>
 							<IconLabel icon="./logo.png" label="IconLabel: a mark beside its name"/>
+							<RichText runs="{rich}"/>
 						</Stack>
 					</Stack>
 				</Border>
