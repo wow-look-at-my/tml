@@ -280,6 +280,19 @@ func TestAProgramCopiesToTheClipboard(t *testing.T) {
 	require.NoError(t, waitResult(t, run.result))
 }
 
+func TestAProgramSendsAPictureOutsideTheFrame(t *testing.T) {
+	t.Serial("the program's view is attached to the single inspector of the process")
+	exclusive(t)
+	run := startTyped(t, tml.ProgramOptions{})
+	require.Eventually(t, func() bool { return onScreen(run.out.String(), "hello") },
+		5*time.Second, 5*time.Millisecond)
+	run.program.Graphics("a=t,f=100,i=7,q=2", []byte("png"))
+	require.Eventually(t, func() bool { return strings.Contains(run.out.String(), "\x1b_Ga=t,f=100,i=7,q=2;cG5n\x1b\\") },
+		5*time.Second, 5*time.Millisecond, "the program writes the graphics command")
+	run.program.Quit()
+	require.NoError(t, waitResult(t, run.result))
+}
+
 func TestAProgramNamesTheWindow(t *testing.T) {
 	t.Serial("the window title program binds its view to the process inspector and resets the drivable guard")
 	exclusive(t)

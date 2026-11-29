@@ -13,6 +13,7 @@ const (
 	Reverse
 	Strikethrough
 	Blink
+	Overline
 )
 
 // Style is how a cell draws. Every field can be unset, which is what lets one style lie over another: an unset field
@@ -71,6 +72,7 @@ func (s Style) Italic(on bool) Style        { return s.With(Italic, on) }
 func (s Style) Underline(on bool) Style     { return s.With(Underline, on) }
 func (s Style) Reverse(on bool) Style       { return s.With(Reverse, on) }
 func (s Style) Strikethrough(on bool) Style { return s.With(Strikethrough, on) }
+func (s Style) Overline(on bool) Style      { return s.With(Overline, on) }
 
 // Hyperlink returns the style with a link target.
 func (s Style) Hyperlink(url string) Style { s.Link = url; return s }

@@ -90,6 +90,7 @@ func sgrParams(s Style, profile Profile) string {
 		code string
 	}{
 		{Bold, "1"}, {Faint, "2"}, {Italic, "3"}, {Underline, "4"}, {Blink, "5"}, {Reverse, "7"}, {Strikethrough, "9"},
+		{Overline, "53"},
 	} {
 		switch {
 		case s.on&attr.bit == 0:
