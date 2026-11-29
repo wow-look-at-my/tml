@@ -58,14 +58,16 @@ func (p *Program) enter() (stops []func(), err error) {
 	if p.screen.Asks() {
 		p.asked.Add(1)
 	}
-	if err := p.screen.Enter(); err != nil {
-		return stops, err
-	}
-
+	// The program takes the signals before it writes a byte.
 	signals := make(chan os.Signal, 4)
 	if !p.opts.HostSignals {
 		signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	}
+	if err := p.screen.Enter(); err != nil {
+		signal.Stop(signals)
+		return stops, err
+	}
+
 	resizes := make(chan os.Signal, 1)
 	stopResize := term.NotifyResize(resizes)
 	quit := make(chan struct{})
