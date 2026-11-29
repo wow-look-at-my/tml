@@ -78,6 +78,51 @@ func TestAMenuNamesTheChoiceUnderAPoint(t *testing.T) {
 	assert.Equal(t, "", m.Part(3, 3))
 }
 
+func tall(t *testing.T, first string) (widget.Native, []string) {
+	t.Helper()
+	m := build(t, "Menu", map[string]string{"items": "a,b,c,d,e,f,g,h,i,j", "first": first})
+	w, _ := m.Measure(0, 0)
+	return m, widgettest.Draw(m, w, 6).Lines()
+}
+
+func TestAMenuWithMoreChoicesThanRowsShowsARunOfThem(t *testing.T) {
+	m, lines := tall(t, "3")
+	require.Len(t, lines, 6)
+	for row, choice := range []string{"d", "e", "f", "g"} {
+		assert.Contains(t, lines[1+row], choice)
+	}
+	assert.Contains(t, lines[0], "▲", "choices are cut off above")
+	assert.Contains(t, lines[5], "▼", "and below")
+
+	// A choice keeps its place in the whole menu, and the border under the last row is no choice.
+	parted := m.(widget.Parted)
+	assert.Equal(t, "item:3", parted.Part(2, 1))
+	assert.Equal(t, "item:6", parted.Part(2, 4))
+	assert.Equal(t, "", parted.Part(2, 5))
+}
+
+func TestAMenuKeepsItsBoxFullAtBothEnds(t *testing.T) {
+	_, lines := tall(t, "0")
+	assert.Contains(t, lines[1], "a")
+	assert.NotContains(t, lines[0], "▲", "nothing is cut off above the first choice")
+	assert.Contains(t, lines[5], "▼")
+
+	m, lines := tall(t, "99")
+	assert.Contains(t, lines[1], "g", "a first past the end is held to the last full run")
+	assert.Contains(t, lines[4], "j")
+	assert.Contains(t, lines[0], "▲")
+	assert.NotContains(t, lines[5], "▼", "nothing is cut off below the last choice")
+	assert.Equal(t, "item:9", m.(widget.Parted).Part(2, 4))
+}
+
+func TestAMenuAsksForNoMoreRowsThanItIsOffered(t *testing.T) {
+	m := build(t, "Menu", map[string]string{"items": "a,b,c,d,e,f,g,h,i,j"})
+	_, h := m.Measure(0, 0)
+	assert.Equal(t, 12, h, "every choice and the border")
+	_, h = m.Measure(0, 8)
+	assert.Equal(t, 8, h)
+}
+
 // A canvas moves a menu back inside. The layout tests cover the move.
 func TestAMenuAsksItsCanvasToKeepItWhole(t *testing.T) {
 	assert.True(t, build(t, "Menu", nil).(widget.Contained).Contained())
