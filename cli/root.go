@@ -14,6 +14,7 @@ import (
 
 	"github.com/wow-look-at-my/tml"
 	"github.com/wow-look-at-my/tml/sema"
+	"github.com/wow-look-at-my/tml/widget"
 )
 
 var root = &cobra.Command{
@@ -93,7 +94,8 @@ func readProps(file string, props tml.Props) error {
 }
 
 // propValue turns one JSON value into the value a host would pass. A number is its text, as every scalar is at this
-// boundary. An array of objects is a list of records, and an array of anything else is a list of strings.
+// boundary. An array of objects is a list of records. An array of arrays is the lines of a RichText's runs. An array
+// of anything else is a list of strings.
 func propValue(member any) (sema.Value, error) {
 	switch v := member.(type) {
 	case string:
@@ -112,8 +114,15 @@ func propValue(member any) (sema.Value, error) {
 func propList(items []any) (sema.Value, error) {
 	records := make([]map[string]sema.Value, 0, len(items))
 	texts := make([]string, 0, len(items))
+	lines := make([][]widget.Run, 0, len(items))
 	for _, item := range items {
 		switch v := item.(type) {
+		case []any:
+			line, err := propLine(v)
+			if err != nil {
+				return sema.Value{}, fmt.Errorf("line %d: %w", len(lines), err)
+			}
+			lines = append(lines, line)
 		case map[string]any:
 			record := make(map[string]sema.Value, len(v))
 			for field, member := range v {
@@ -129,14 +138,51 @@ func propList(items []any) (sema.Value, error) {
 		case float64:
 			texts = append(texts, strconv.FormatFloat(v, 'f', -1, 64))
 		default:
-			return sema.Value{}, fmt.Errorf("a list holds text or records, and this holds %T", item)
+			return sema.Value{}, fmt.Errorf("a list holds text, records or lines of runs, and this holds %T", item)
 		}
 	}
-	if len(records) > 0 && len(texts) > 0 {
-		return sema.Value{}, errors.New("a list holds text or records, and this holds both")
+	kinds := 0
+	for _, n := range []int{len(records), len(texts), len(lines)} {
+		if n > 0 {
+			kinds++
+		}
+	}
+	if kinds > 1 {
+		return sema.Value{}, errors.New("a list holds text, records or lines of runs, and this holds more than one")
 	}
 	if len(records) > 0 {
 		return sema.RecordListValue(records), nil
 	}
+	if len(lines) > 0 {
+		return widget.NewRuns(lines).Value(), nil
+	}
 	return sema.ListValue(texts), nil
+}
+
+// propLine is one line of a RichText's runs: a list of objects, each a "text" and an optional "style".
+func propLine(items []any) ([]widget.Run, error) {
+	line := make([]widget.Run, 0, len(items))
+	for i, item := range items {
+		obj, ok := item.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("run %d: a run is an object with a text and a style, and this is %T", i, item)
+		}
+		var run widget.Run
+		for field, member := range obj {
+			s, ok := member.(string)
+			if !ok {
+				return nil, fmt.Errorf("run %d: %s is text, and this is %T", i, field, member)
+			}
+			switch field {
+			case "text":
+				run.Text = s
+			case "style":
+				run.Style = s
+			default:
+				return nil, fmt.Errorf("run %d: a run has a text and a style, and no %q", i, field)
+			}
+		}
+		line = append(line, run)
+	}
+	return line, nil
 }
