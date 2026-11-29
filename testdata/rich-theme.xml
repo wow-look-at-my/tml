@@ -1,0 +1,5 @@
+<Theme xmlns="urn:tml:v1" name="md">
+	<Color name="code" for="code inside prose" value="3"/>
+	<Style name="md.code" fg="{theme.code}"/>
+	<Style name="md.bold" bold="true"/>
+</Theme>
