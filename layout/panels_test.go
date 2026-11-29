@@ -62,6 +62,61 @@ func TestCanvasKeepsAContainedChildOnScreen(t *testing.T) {
 	assert.Equal(t, Rect{X: 18, Y: 9, W: 6, H: 3}, at("Free", "18", "9"), "a child that did not ask is left alone")
 }
 
+// A child placed beside another sits against it: on the right where the canvas has room, else on the left.
+func TestCanvasPlacesAChildBesideAnEarlierOne(t *testing.T) {
+	bindings := map[string]widget.Native{"Menu": kept{stub{w: 6, h: 4}}, "Sub": kept{stub{w: 8, h: 5}}}
+	sub := func(menuX, menuY string, attrs map[string]string) Rect {
+		attrs["Canvas.beside"] = "menu"
+		root := layoutWith(t, bindings, el("Canvas", nil,
+			el("Menu", map[string]string{"id": "menu", "Canvas.x": menuX, "Canvas.y": menuY}),
+			el("Sub", attrs),
+		), 20, 10)
+		return child(root, 1).Rect
+	}
+
+	assert.Equal(t, Rect{X: 8, Y: 3, W: 8, H: 5}, sub("2", "1", map[string]string{"Canvas.y": "2"}),
+		"against the right edge, and Canvas.y counts from the top of the other")
+	assert.Equal(t, Rect{X: 2, Y: 1, W: 8, H: 5}, sub("10", "1", map[string]string{}),
+		"with no room on the right it sits against the left edge")
+	assert.Equal(t, Rect{X: 9, Y: 1, W: 8, H: 5}, sub("2", "1", map[string]string{"Canvas.x": "1"}),
+		"Canvas.x is the gap between the two")
+	assert.Equal(t, Rect{X: 1, Y: 1, W: 8, H: 5}, sub("10", "1", map[string]string{"Canvas.x": "1"}),
+		"on the left too")
+	assert.Equal(t, Rect{X: 8, Y: 5, W: 8, H: 5}, sub("2", "6", map[string]string{"Canvas.y": "3"}),
+		"a child that asks to stay whole moves back up")
+	assert.Equal(t, Rect{X: 12, Y: 1, W: 8, H: 5}, sub("7", "1", map[string]string{}),
+		"with room on neither side it takes the side with more, and is moved back inside")
+}
+
+func TestCanvasRejectsAChildBesideNothing(t *testing.T) {
+	tests := []struct {
+		name    string
+		tree    *sema.Node
+		wantErr string
+	}{
+		{"an id no child has", el("Canvas", nil,
+			el("Box", map[string]string{"Canvas.beside": "menu"})), `no earlier child of the canvas has the id "menu"`},
+		{"a later child", el("Canvas", nil,
+			el("Box", map[string]string{"Canvas.beside": "menu"}),
+			el("Box", map[string]string{"id": "menu"})), "no earlier child"},
+		{"an anchor too", el("Canvas", nil,
+			el("Box", map[string]string{"id": "menu"}),
+			el("Box", map[string]string{"Canvas.beside": "menu", "Canvas.anchor": "center"})), "write one"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := engine(t).Layout(tc.tree, 20, 10)
+			require.ErrorContains(t, err, tc.wantErr)
+		})
+	}
+
+	// A menu with no parent writes the attribute with no value, and is placed by its coordinates.
+	root := layoutTree(t, el("Canvas", nil,
+		el("Box", map[string]string{"width": "4", "height": "2", "Canvas.beside": "", "Canvas.x": "3"}),
+	), 20, 10)
+	assert.Equal(t, Rect{X: 3, Y: 0, W: 4, H: 2}, child(root, 0).Rect)
+}
+
 func widgetEngine(t *testing.T, bindings map[string]widget.Native) *Engine {
 	t.Helper()
 	sheet, err := style.NewSheet(nil, nil)
@@ -148,7 +203,7 @@ func TestCanvasRejectsNonsensePlacement(t *testing.T) {
 		wantErr string
 	}{
 		{"unknown anchor", map[string]string{"Canvas.anchor": "middle"}, "expected one of topLeft"},
-		{"unknown property", map[string]string{"Canvas.z": "1"}, "takes Canvas.x, Canvas.y and Canvas.anchor"},
+		{"unknown property", map[string]string{"Canvas.z": "1"}, "takes Canvas.x, Canvas.y, Canvas.anchor and Canvas.beside"},
 		{"non-numeric x", map[string]string{"Canvas.x": "left"}, "Canvas.x"},
 		{"another panel's property", map[string]string{"Grid.row": "1"}, "only applies to a child of <Grid>"},
 	}
