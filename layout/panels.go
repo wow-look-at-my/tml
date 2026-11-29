@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/wow-look-at-my/tml/sema"
 	"github.com/wow-look-at-my/tml/syntax"
 	"github.com/wow-look-at-my/tml/widget"
 )
