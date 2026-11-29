@@ -163,6 +163,8 @@ It is as wide as its longest line, the title included, up to `maxWidth`. A longe
 
 The mark is the `accent` and `accentText` colours when the element gives them, else reversed video. A click reports `Activated` with `event.Part` set to `item:N`.
 
+A menu with more choices than its canvas has rows shows a run of them. `first` is the choice on its first row. The host owns it, as it owns `selected`, and moves it on the wheel and to keep the marked choice in view. The menu holds a `first` past the end back, so its box stays full. An arrow on the border, `▲` or `▼`, says that choices are cut off on that side. `item:N` counts from the first choice of the menu, not from the first one shown.
+
 A `TextArea` is a text field of many lines. A `Textbox` turns the newlines of a paste into spaces. A `TextArea` keeps them, so a pasted key arrives as it was written:
 
 ```xml
