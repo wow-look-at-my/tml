@@ -26,6 +26,17 @@ type Cascade struct {
 	placed bool
 	x, y   int
 	levels []*menuLevel
+	// aim is where the pointer last was on a choice whose submenu is open.
+	aim menuAim
+	// at is the cell the pointer was last on, and pointed says that there was one.
+	atX, atY int
+	pointed  bool
+}
+
+// menuAim is a cell of a menu at a depth.
+type menuAim struct {
+	set         bool
+	depth, x, y int
 }
 
 // menuLevel is one open menu of a cascade.
@@ -117,15 +128,74 @@ func (c *Cascade) Levels() sema.Value {
 
 // Hover takes the pointer at a cell of the screen. The choice under it is marked, and a choice with a submenu
 // opens it. It reports whether the menus draw differently now.
+//
+// A pointer that goes from a choice towards its open submenu crosses other choices on the way. Those are not
+// marked, so the submenu stays. Rest marks the one the pointer stops on.
 func (c *Cascade) Hover(x, y int) bool {
+	c.atX, c.atY, c.pointed = x, y, true
+	return c.hover(x, y, true)
+}
+
+// Rest says that the pointer stopped. The choice under it takes the mark,
+// also where Hover left it alone on the way to a submenu.
+func (c *Cascade) Rest() bool {
+	return c.pointed && c.hover(c.atX, c.atY, false)
+}
+
+// Aiming reports whether the last Hover left a choice alone on the way to a submenu, so a Rest can change the menus.
+func (c *Cascade) Aiming() bool {
+	if !c.pointed {
+		return false
+	}
+	depth, item := c.at(c.atX, c.atY)
+	return depth >= 0 && c.towardsSubmenu(depth, item, c.atX, c.atY)
+}
+
+func (c *Cascade) hover(x, y int, aim bool) bool {
 	before := c.signature()
-	if depth, item := c.at(x, y); depth >= 0 {
-		c.point(depth, item)
-	} else {
+	depth, item := c.at(x, y)
+	switch {
+	case depth < 0:
 		// The pointer is on no menu. The open menus stay, and the last one loses its mark.
 		c.last().selected = -1
+		c.aim.set = false
+	case aim && c.towardsSubmenu(depth, item, x, y):
+	default:
+		c.point(depth, item)
+		// From a choice whose submenu is open, the next moves can be on the way to that submenu.
+		opener := depth < len(c.levels)-1 && item == c.levels[depth].selected
+		c.aim = menuAim{set: opener, depth: depth, x: x, y: y}
 	}
 	return !slices.Equal(before, c.signature())
+}
+
+// towardsSubmenu reports whether a cell of the menu at a depth is on the way from the aim to the open submenu of
+// that menu. Between the lines from the aim to both near corners of the submenu, with a row to spare.
+func (c *Cascade) towardsSubmenu(depth, item, x, y int) bool {
+	if !c.aim.set || c.aim.depth != depth || depth >= len(c.levels)-1 || item == c.levels[depth].selected {
+		return false
+	}
+	target, ok := c.ui.Target(c.ID(depth + 1))
+	if !ok || !c.levels[depth+1].shown {
+		return false
+	}
+	sub := target.Rect
+	// The near edge is the left one of a submenu on the right, and the right one of a submenu on the left.
+	edge := sub.X
+	if sub.X < c.aim.x {
+		edge = sub.X + sub.W - 1
+	}
+	span, gone := edge-c.aim.x, x-c.aim.x
+	if span < 0 {
+		span, gone = -span, -gone
+	}
+	if gone <= 0 || gone >= span {
+		return false
+	}
+	// Each line is at aim.y + gone/span of the way to its corner. The comparison is multiplied by span.
+	top := c.aim.y*span + gone*(sub.Y-c.aim.y)
+	bottom := c.aim.y*span + gone*(sub.Y+sub.H-1-c.aim.y)
+	return y*span >= top-span && y*span <= bottom+span
 }
 
 // Activate takes a click the focus ring reported. picked is the choice the user chose: the host runs it and closes
