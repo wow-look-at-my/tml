@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/wow-look-at-my/tml/cell"
+	"github.com/wow-look-at-my/tml/widget"
 	"github.com/wow-look-at-my/tml/widget/widgettest"
 )
 
@@ -13,8 +14,9 @@ func TestRuleFillsItsSpace(t *testing.T) {
 	rule := build(t, "Rule", nil)
 
 	w, h := rule.Measure(10, 1)
-	assert.Equal(t, 10, w)
-	assert.Equal(t, 1, h)
+	assert.Equal(t, []int{1, 1}, []int{w, h}, "a rule asks for one cell, so it never sizes its parent")
+	stretchW, stretchH := rule.(widget.Stretcher).Stretch()
+	assert.Equal(t, []bool{true, false}, []bool{stretchW, stretchH}, "layout gives it the width instead")
 	assert.Equal(t, "──────────", widgettest.Text(rule, 10, 1))
 }
 
@@ -44,7 +46,8 @@ func TestVerticalRuleIsOneColumn(t *testing.T) {
 	rule := build(t, "Rule", map[string]string{"orientation": "vertical"})
 
 	w, h := rule.Measure(10, 3)
-	assert.Equal(t, 1, w)
-	assert.Equal(t, 3, h)
+	assert.Equal(t, []int{1, 1}, []int{w, h}, "the height on offer is not the height of the row")
+	stretchW, stretchH := rule.(widget.Stretcher).Stretch()
+	assert.Equal(t, []bool{false, true}, []bool{stretchW, stretchH})
 	assert.Equal(t, "│\n│\n│", widgettest.Text(rule, 1, 3))
 }
