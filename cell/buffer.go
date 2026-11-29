@@ -3,7 +3,9 @@
 package cell
 
 import (
+	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Cell is one position of the grid. A wide glyph owns its cell and the cell after it, and that second cell has a zero
@@ -119,14 +121,20 @@ func (b *Buffer) Encode(profile Profile) string {
 		if y > 0 {
 			out.WriteByte('\n')
 		}
-		b.encodeRow(&out, y, 0, b.W, profile, true)
+		b.encodeRow(&out, y, 0, b.W, profile, true, false)
 	}
 	return out.String()
 }
 
 // WriteRow writes the cells of row y from column from up to column to, for a screen writer that draws part of a row.
 func (b *Buffer) WriteRow(out *strings.Builder, y, from, to int, profile Profile) {
-	b.encodeRow(out, y, max(0, from), min(b.W, to), profile, false)
+	b.encodeRow(out, y, max(0, from), min(b.W, to), profile, false, false)
+}
+
+// WriteRowPlaced is WriteRow for a terminal whose cursor is on the row, at
+// column from.
+func (b *Buffer) WriteRowPlaced(out *strings.Builder, y, from, to int, profile Profile) {
+	b.encodeRow(out, y, max(0, from), min(b.W, to), profile, false, profile != Plain)
 }
 
 // Used is the width of row y without the blanks at its end that show nothing.
@@ -141,7 +149,7 @@ func (b *Buffer) Used(y int) int {
 }
 
 // encodeRow writes the cells of row y from column from up to column to. It leaves the terminal's style reset.
-func (b *Buffer) encodeRow(out *strings.Builder, y, from, to int, profile Profile, placements bool) {
+func (b *Buffer) encodeRow(out *strings.Builder, y, from, to int, profile Profile, placements, placed bool) {
 	current := Style{}
 	for x := from; x < to; x++ {
 		if placements {
@@ -161,6 +169,10 @@ func (b *Buffer) encodeRow(out *strings.Builder, y, from, to int, profile Profil
 			current = style
 		}
 		out.WriteString(c.Text)
+		// Terminals do not agree on the width of a cluster of several code points.
+		if placed && x+int(c.Width) < to && len(c.Text) > 1 && utf8.RuneCountInString(c.Text) > 1 {
+			out.WriteString("\x1b[" + strconv.Itoa(x+int(c.Width)+1) + "G")
+		}
 	}
 	if !current.IsZero() {
 		writeTransition(out, current, Style{}, profile)

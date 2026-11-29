@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wow-look-at-my/tml/cell"
@@ -27,7 +28,20 @@ type (
 	Paste = input.Paste
 	// Resize is the terminal's size. A program sends one before the first frame, and one for each change.
 	Resize = input.Resize
+	// Focus is the terminal window gaining or losing the focus. ProgramOptions.Focus asks for it.
+	Focus = input.Focus
+	// ModeReport is the terminal's answer about one of its modes.
+	ModeReport = input.ModeReport
+	// ColorReport is the terminal's answer to RequestColors.
+	ColorReport = input.ColorReport
+	// Scheme is the terminal's colour scheme. ProgramOptions.Scheme asks for it.
+	Scheme = input.Scheme
+	// KeyboardReport is the terminal's answer about its key reports. ProgramOptions.Keyboard asks for it.
+	KeyboardReport = input.Keyboard
 )
+
+// GraphemeMode is the terminal mode that measures text by grapheme cluster.
+const GraphemeMode = 2027
 
 // RepaintMsg asks the program to draw again. The inspector sends it after an override.
 type RepaintMsg struct{}
@@ -75,7 +89,18 @@ type ProgramOptions struct {
 	HostSignals bool
 	// TooltipDelay is how long the pointer rests on a control before its tooltip shows. Zero is DefaultTooltipDelay.
 	TooltipDelay time.Duration
+	// Keyboard is the flags of the kitty keyboard protocol to ask the terminal for: the term.Keys values.
+	Keyboard int
+	// Focus delivers a Focus message when the terminal window gains or loses the focus.
+	Focus bool
+	// Graphemes turns on the terminal's measure of text by grapheme cluster, and delivers its ModeReport.
+	Graphemes bool
+	// Scheme delivers a Scheme message for the terminal's colour scheme, and for each change of it.
+	Scheme bool
 }
+
+// answerWait is how long a program that ends waits for the terminal to answer what it was asked.
+const answerWait = 100 * time.Millisecond
 
 // Without a size from the terminal, a program draws at these.
 const (
@@ -115,6 +140,10 @@ type Program struct {
 	err       error
 	// stopTooltip cancels the wait for a tooltip, or is nil when nothing waits.
 	stopTooltip func()
+	// asked and answered count the batches of questions the terminal was sent and the batches it answered.
+	asked, answered atomic.Int32
+	// caught wakes a program that waits for the last answer.
+	caught chan struct{}
 
 	// mu guards the state and the lines waiting to print. Everything else belongs to the loop's goroutine.
 	mu      sync.Mutex
@@ -129,6 +158,11 @@ type (
 	viewMsg      struct{ view *View }
 	copyMsg      struct{ text string }
 	titleMsg     struct{ text string }
+	// screenMsg writes something outside the frame. asks says the write ends with a question.
+	screenMsg struct {
+		write func(*term.Screen) error
+		asks  bool
+	}
 	// measureMsg asks for a frame, which is when the program reads the terminal's size.
 	measureMsg struct{}
 	// tooltipMsg says the wait for a tooltip is over. dwell names the wait, as UI.Dwell gave it.
@@ -138,7 +172,9 @@ type (
 // NewProgram prepares a program that shows view and is driven by app. Nothing touches the terminal until Run. The
 // error is the reason the inspection socket is not served, as InspectError reports it.
 func NewProgram(view *View, app App, opts ...ProgramOptions) (*Program, error) {
-	p := &Program{view: view, app: app, signal: make(chan struct{}, 1), done: make(chan struct{})}
+	p := &Program{
+		view: view, app: app, signal: make(chan struct{}, 1), done: make(chan struct{}), caught: make(chan struct{}, 1),
+	}
 	if len(opts) > 0 {
 		p.opts = opts[0]
 	}
@@ -244,6 +280,38 @@ func (p *Program) Copy(text string) { p.Send(copyMsg{text: text}) }
 
 // SetTitle names the terminal's window. The terminal keeps the name after the program ends.
 func (p *Program) SetTitle(text string) { p.Send(titleMsg{text: text}) }
+
+// outside queues a write that is no part of the frame.
+func (p *Program) outside(write func(*term.Screen) error) { p.Send(screenMsg{write: write}) }
+
+// SetKeyboard changes the key reports the terminal sends, for a program whose options asked for any.
+func (p *Program) SetKeyboard(flags int) {
+	p.outside(func(s *term.Screen) error { return s.SetKeyboard(flags) })
+}
+
+// Bell rings the terminal's bell.
+func (p *Program) Bell() { p.outside((*term.Screen).Bell) }
+
+// Notify asks the terminal for a desktop notification. An empty title leaves the terminal to pick one.
+func (p *Program) Notify(title, body string) {
+	p.outside(func(s *term.Screen) error { return s.Notify(title, body) })
+}
+
+// SetProgress shows how far a task is on the terminal's window: a term.Progress state and a percentage.
+func (p *Program) SetProgress(state, percent int) {
+	p.outside(func(s *term.Screen) error { return s.Progress(state, percent) })
+}
+
+// SetDir tells the terminal the directory the program works in, which a terminal opens its next window in.
+func (p *Program) SetDir(host, path string) {
+	p.outside(func(s *term.Screen) error { return s.Dir(host, path) })
+}
+
+// RequestColors asks the terminal for colours: a palette index, or one of the input.Slot values. Each answer
+// is a ColorReport message.
+func (p *Program) RequestColors(slots ...int) {
+	p.Send(screenMsg{write: func(s *term.Screen) error { return s.RequestColors(slots...) }, asks: len(slots) > 0})
+}
 
 // Done is closed when the program has ended and the terminal is restored.
 func (p *Program) Done() <-chan struct{} { return p.done }
@@ -363,11 +431,37 @@ func (p *Program) route(msg Msg) bool {
 		}
 		// A title is outside the frame.
 		return true
+	case screenMsg:
+		if msg.asks {
+			p.asked.Add(1)
+		}
+		if err := msg.write(p.screen); err != nil {
+			p.err = err
+			p.stopping = true
+		}
+		return true
+	case input.Attributes:
+		return true
+	case ModeReport:
+		// A terminal that knows the mode and has it off can turn it on.
+		if msg.Mode == GraphemeMode && msg.State == input.ModeReset && p.opts.Graphemes {
+			if err := p.screen.Clusters(); err != nil {
+				p.err = err
+				p.stopping = true
+			}
+		}
+		p.update(msg)
+		return p.unchanged
 	case Resize, RepaintMsg:
 		p.app.Update(p, msg)
 	case tooltipMsg:
 		return !p.view.UI().ShowTooltip(msg.dwell)
 	case Key, Mouse, Paste:
+		// A key coming up, and a key that only modifies another, are for the app alone: the ring acts on a press.
+		if key, ok := msg.(Key); ok && (key.Action == input.Release || key.Modifier()) {
+			p.update(msg)
+			return p.unchanged
+		}
 		if p.update(msg) {
 			// The ring does not see a value the app kept, and a tooltip still goes away on it.
 			hid := p.view.UI().Observe(msg)

@@ -52,13 +52,30 @@ const (
 	KeySpace     rune = ' '
 )
 
-// Key is one key press.
+// Key is one key event. The zero Action is a press, so a host that never asked for releases sees none.
 type Key struct {
 	// Code is the key: a character in its unshifted form, or one of the Key constants.
 	Code rune
 	Mod  Mod
 	// Text is what the press types. It is empty for a key that types nothing, and for a key held with ctrl or alt.
 	Text string
+	// Action is Press, Repeat or Release.
+	Action Action
+	// Shifted is the character the key makes with shift. Base is the key at that place on a US layout.
+	Shifted, Base rune
+}
+
+// The codes a terminal gives the keys that only modify another key, and the keys that lock.
+const (
+	keyCapsLock  rune = 57358
+	keyNumLock   rune = 57360
+	keyLeftShift rune = 57441
+	keyLastShift rune = 57454
+)
+
+// Modifier reports whether the key is one that only modifies another: shift, ctrl, alt, super, or a lock.
+func (k Key) Modifier() bool {
+	return (k.Code >= keyCapsLock && k.Code <= keyNumLock) || (k.Code >= keyLeftShift && k.Code <= keyLastShift)
 }
 
 // names are the keys a keystroke spells by name, in the order a lookup by code prefers.
@@ -173,6 +190,8 @@ const (
 	Motion
 	// Wheel is one notch of the wheel. Button says which way.
 	Wheel
+	// Repeat is a held key sending itself again.
+	Repeat
 )
 
 // Mouse is one pointer event, at a cell of the screen.
@@ -191,3 +210,45 @@ type Focus struct{ Gained bool }
 
 // Resize is the terminal's size in cells.
 type Resize struct{ Width, Height int }
+
+// The states a terminal reports a mode in.
+const (
+	ModeUnknown = iota
+	ModeSet
+	ModeReset
+	ModeAlwaysSet
+	ModeAlwaysReset
+)
+
+// ModeReport is the terminal's answer about one of its private modes.
+type ModeReport struct{ Mode, State int }
+
+// Supported reports whether the terminal knows the mode.
+func (m ModeReport) Supported() bool { return m.State != ModeUnknown }
+
+// The colours a terminal has that are not in its palette. A slot from zero up is a palette index.
+const (
+	SlotForeground = -1
+	SlotBackground = -2
+	SlotCursor     = -3
+)
+
+// ColorReport is the terminal's answer about one of its colours.
+type ColorReport struct {
+	Slot    int
+	R, G, B uint8
+}
+
+// Dark reports whether the colour is nearer black than white.
+func (c ColorReport) Dark() bool {
+	return 299*int(c.R)+587*int(c.G)+114*int(c.B) < 128*1000
+}
+
+// Scheme is the terminal saying which colour scheme it shows.
+type Scheme struct{ Dark bool }
+
+// Keyboard is the terminal's answer about the key reports it sends: the flags of the kitty keyboard protocol.
+type Keyboard struct{ Flags int }
+
+// Attributes is the terminal's answer to a request for its device attributes.
+type Attributes struct{}
