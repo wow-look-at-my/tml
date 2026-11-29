@@ -165,6 +165,57 @@ The mark is the `accent` and `accentText` colours when the element gives them, e
 
 A menu with more choices than its canvas has rows shows a run of them. `first` is the choice on its first row. The host owns it, as it owns `selected`, and moves it on the wheel and to keep the marked choice in view. The menu holds a `first` past the end back, so its box stays full. An arrow on the border, `▲` or `▼`, says that choices are cut off on that side. `item:N` counts from the first choice of the menu, not from the first one shown.
 
+`submenus` lists the choices that open a submenu, by number. Each one shows `>` in the last column. The menu draws the mark and nothing else: a submenu is one more `<Menu>`, placed with `Canvas.beside`.
+
+A menu with submenus is a `tml.Cascade`. It keeps the open menus, their marks and their `first`, which a host otherwise keeps itself. The host builds the choices as a tree and hands the cascade its input:
+
+```go
+menu := tml.NewCascade(view.UI(), "menu", "app", []tml.MenuItem{
+    {Label: "Window", Items: []tml.MenuItem{
+        {Label: "New window", Action: "new-window"},
+        {Label: "Close window", Action: "close-window"},
+    }},
+    {Label: "Keys", Action: "keys"},
+}).At(x, y)
+
+props["menus"] = menu.Levels()          // each frame
+changed := menu.Hover(mouse.X, mouse.Y) // each pointer event; paint when it changed
+picked, taken := menu.Activate(event)   // an Activated event
+picked, taken = menu.Key(stroke)        // a key, by the name of its stroke
+menu.Scroll(event)                      // a Scrolled event
+```
+
+The pointer on a choice marks it, and opens its submenu beside it. The first choice of the submenu is on the row of the choice that opened it. At the right edge of the canvas the submenu opens on the left. The arrows move the mark, right and enter open a submenu, and left closes it. `picked` is the choice the user chose: the host runs its `Action` and drops the cascade. A click on a choice with a submenu picks nothing.
+
+`taken` is false for input that is not the menu's, such as escape, and the host decides what that does. Without `At`, the first menu is in the middle of its canvas.
+
+The view draws one `<Menu>` for each record of `Levels`, on a canvas that is a layer over the rest:
+
+```xml
+<DataTemplate name="MenuLevel">
+    <Property name="id" type="string" required="true"/>
+    <Property name="title" type="string" default=""/>
+    <Property name="items" type="string[]" default=""/>
+    <Property name="submenus" type="string[]" default=""/>
+    <Property name="selected" type="int" default="-1"/>
+    <Property name="first" type="int" default="0"/>
+    <Property name="x" type="int" default="0"/>
+    <Property name="y" type="int" default="0"/>
+    <Property name="anchor" type="string" default="topLeft"/>
+    <Property name="beside" type="string" default=""/>
+    <Template>
+        <Menu id="{id}" action="menu" title="{title}" items="{items}" submenus="{submenus}"
+            selected="{selected}" first="{first}"
+            Canvas.x="{x}" Canvas.y="{y}" Canvas.anchor="{anchor}" Canvas.beside="{beside}"/>
+    </Template>
+</DataTemplate>
+
+<Canvas>
+    ...
+    <Canvas itemsSource="{menus}" itemTemplate="MenuLevel"/>
+</Canvas>
+```
+
 A `TextArea` is a text field of many lines. A `Textbox` turns the newlines of a paste into spaces. A `TextArea` keeps them, so a pasted key arrives as it was written:
 
 ```xml

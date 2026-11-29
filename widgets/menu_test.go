@@ -70,6 +70,29 @@ func TestAMenuMarksTheSelectedChoiceFromBorderToBorder(t *testing.T) {
 	assert.Equal(t, cell.RGB(255, 255, 255), marked.Fg)
 }
 
+func TestAMenuMarksAChoiceThatOpensASubmenu(t *testing.T) {
+	lines, buf := drawn(t, map[string]string{"items": "Window,Pane,Keys", "submenus": "0,1", "selected": "1"}, 0)
+	assert.Equal(t, []string{
+		"╭──────────╮",
+		"│ Window > │",
+		"│ Pane   > │",
+		"│ Keys     │",
+		"╰──────────╯",
+	}, lines, "the marks share the last column, and every row keeps room for one")
+	assert.True(t, buf.At(9, 2).Style.Has(cell.Reverse), "the mark of the selected choice is marked with it")
+
+	lines, _ = drawn(t, map[string]string{"items": "a long choice,b", "submenus": "0", "maxWidth": "12"}, 0)
+	assert.Equal(t, "│ a lon… > │", lines[1], "a cut choice keeps its mark")
+
+	lines, _ = drawn(t, map[string]string{"items": "one,two"}, 0)
+	assert.Equal(t, "│ one │", lines[1], "a menu with no submenu keeps no room for a mark")
+
+	for _, bad := range []string{"2", "-1", "x"} {
+		_, err := tryBuild("Menu", map[string]string{"items": "one,two", "submenus": bad})
+		require.ErrorContains(t, err, "submenus", "%q names no choice", bad)
+	}
+}
+
 func TestAMenuNamesTheChoiceUnderAPoint(t *testing.T) {
 	m := build(t, "Menu", map[string]string{"items": "one,two"}).(widget.Parted)
 	assert.Equal(t, "", m.Part(3, 0), "the top border is no choice")

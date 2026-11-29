@@ -9,7 +9,7 @@ import (
 	"github.com/wow-look-at-my/tml/widget"
 )
 
-var menuAttrs = []string{"items", "title", "selected", "first", "maxWidth", "color", "accent", "accentText"}
+var menuAttrs = []string{"items", "submenus", "title", "selected", "first", "maxWidth", "color", "accent", "accentText"}
 
 // menuMaxWidth is how wide a menu gets when the element sets no maxWidth.
 const menuMaxWidth = 40
@@ -17,10 +17,18 @@ const menuMaxWidth = 40
 // menuChrome is the cells a menu keeps beside each choice: the border and one cell of padding, on both sides.
 const menuChrome = 4
 
+// menuArrow marks a choice that opens a submenu. menuArrowRoom is the mark and the cell before it.
+const (
+	menuArrow     = ">"
+	menuArrowRoom = 2
+)
+
 // menu is a framed column of choices. It is as wide as its longest line, up
 // to a cap, and a longer choice is cut. A canvas keeps it whole on screen.
 type menu struct {
-	items    []string
+	items []string
+	// submenus is the choices that open a submenu. The host draws that menu beside this.
+	submenus map[int]bool
 	title    string
 	selected int
 	// first is the choice on the first row, which the host owns.
@@ -37,6 +45,9 @@ func newMenu(ctx widget.Context) (widget.Native, error) {
 	m := &menu{items: ctx.Attrs.List("items"), title: ctx.Attrs.String("title", ""), measure: ctx.Measure}
 	m.rows = len(m.items)
 	var err error
+	if m.submenus, err = menuSubmenus(ctx.Attrs, len(m.items)); err != nil {
+		return nil, err
+	}
 	if m.selected, err = ctx.Attrs.Int("selected", -1); err != nil {
 		return nil, err
 	}
@@ -59,6 +70,30 @@ func newMenu(ctx widget.Context) (widget.Native, error) {
 		return nil, err
 	}
 	return m, nil
+}
+
+// menuSubmenus reads the choices that open a submenu. A number that names no choice is an error.
+func menuSubmenus(attrs widget.Attrs, items int) (map[int]bool, error) {
+	var submenus map[int]bool
+	for _, raw := range attrs.List("submenus") {
+		i, err := strconv.Atoi(raw)
+		if err != nil || i < 0 || i >= items {
+			return nil, attrs.Errorf("submenus", "expected the number of a choice, got %q", raw)
+		}
+		if submenus == nil {
+			submenus = map[int]bool{}
+		}
+		submenus[i] = true
+	}
+	return submenus, nil
+}
+
+// arrowRoom is the cells each row keeps for the submenu mark. A menu with no submenu keeps none.
+func (m *menu) arrowRoom() int {
+	if len(m.submenus) == 0 {
+		return 0
+	}
+	return menuArrowRoom
 }
 
 // Contained keeps the menu whole on its canvas: opened near an edge, it moves back inside.
@@ -85,7 +120,7 @@ func (m *menu) Measure(maxW, maxH int) (int, int) {
 		width = m.measure.Width(m.title) + menuChrome
 	}
 	for _, item := range m.items {
-		width = max(width, m.measure.Width(item)+menuChrome)
+		width = max(width, m.measure.Width(item)+m.arrowRoom()+menuChrome)
 	}
 	width = min(width, m.maxWidth)
 	if maxW > 0 {
@@ -113,7 +148,10 @@ func (m *menu) Draw(c cell.Canvas) {
 		}
 		// The mark covers the row from border to border.
 		c.Fill(1, 1+row, w-2, 1, style)
-		c.Line(2, 1+row, m.measure.Text(m.items[i], cell.Style{}).Truncate(max(0, w-menuChrome), "…"), style)
+		c.Line(2, 1+row, m.measure.Text(m.items[i], cell.Style{}).Truncate(max(0, w-menuChrome-m.arrowRoom()), "…"), style)
+		if m.submenus[i] && w > menuChrome {
+			c.Text(w-3, 1+row, menuArrow, style)
+		}
 	}
 	// An arrow on the border says that choices are cut off on that side.
 	if w > menuChrome && top > 0 {

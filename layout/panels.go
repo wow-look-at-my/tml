@@ -19,11 +19,13 @@ var anchors = []string{"topLeft", "topRight", "bottomLeft", "bottomRight", "cent
 type canvasPlacement struct {
 	x, y   int
 	anchor string
+	// beside is an earlier child this sits against, or nil. The anchor then has no say.
+	beside *Box
 }
 
 // initCanvas reads every child's placement. A canvas child needs no attributes at all: without them it sits where its
 func initCanvas(box *Box) error {
-	for _, child := range box.Children {
+	for i, child := range box.Children {
 		place := canvasPlacement{anchor: defaultAnchor(child)}
 		for name, raw := range child.attrs {
 			owner, property, dotted := strings.Cut(name, ".")
@@ -45,8 +47,16 @@ func initCanvas(box *Box) error {
 					err = fmt.Errorf("expected one of %s", strings.Join(anchors, ", "))
 				}
 				place.anchor = raw
+			case "beside":
+				// A level of a cascade writes the attribute with no value when it has no parent.
+				if raw != "" {
+					place.beside = earlierChild(box.Children[:i], raw)
+					if place.beside == nil {
+						err = fmt.Errorf("no earlier child of the canvas has the id %q", raw)
+					}
+				}
 			default:
-				err = fmt.Errorf("a canvas child takes Canvas.x, Canvas.y and Canvas.anchor")
+				err = fmt.Errorf("a canvas child takes Canvas.x, Canvas.y, Canvas.anchor and Canvas.beside")
 			}
 			if err != nil {
 				return &syntax.Error{Pos: child.Pos, Message: fmt.Sprintf("%s: %v", name, err)}
@@ -55,6 +65,31 @@ func initCanvas(box *Box) error {
 		child.canvas = place
 	}
 	return nil
+}
+
+// earlierChild is the child with an id among those a canvas places first.
+func earlierChild(children []*Box, id string) *Box {
+	for _, child := range children {
+		if child.ID == id {
+			return child
+		}
+	}
+	return nil
+}
+
+// besideX is the column of a child w cells wide that sits against the box at: on its right where the canvas has
+// room, else. This holds on its left, else on the side with more room. gap is the cells between both.
+func besideX(at Rect, w, gap, canvasW int) int {
+	right, left := at.X+at.W+gap, at.X-gap-w
+	switch {
+	case right+w <= canvasW:
+		return right
+	case left >= 0:
+		return left
+	case at.X > canvasW-at.X-at.W:
+		return left
+	}
+	return right
 }
 
 // defaultAnchor asks a widget where it belongs when nobody said. A dialog answers center.
@@ -102,6 +137,9 @@ func (e *Engine) arrangeCanvas(box *Box) {
 		case "center":
 			x = (box.Content.W-w)/2 + place.x
 			y = (box.Content.H-h)/2 + place.y
+		}
+		if at := place.beside; at != nil {
+			x, y = besideX(at.Rect, w, place.x, box.Content.W), at.Rect.Y+place.y
 		}
 		if kept, ok := child.Native.(widget.Contained); ok && kept.Contained() {
 			x = max(0, min(x, box.Content.W-w))
