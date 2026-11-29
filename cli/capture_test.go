@@ -69,7 +69,7 @@ func TestABadPropsFileSaysWhatIsWrongWithIt(t *testing.T) {
 	for name, tc := range map[string]struct{ body, want string }{
 		"array.json":   {`[1, 2]`, "expected a JSON object of properties"},
 		"nested.json":  {`{"rows": {"a": 1}}`, "rows: a property is text"},
-		"mixed.json":   {`{"rows": [{"a": "b"}, "c"]}`, "this holds both"},
+		"mixed.json":   {`{"rows": [{"a": "b"}, "c"]}`, "holds more than one"},
 		"deep.json":    {`{"rows": [[1]]}`, "line 0: run 0: a run is an object"},
 		"runs.json":    {`{"rows": [[{"text": "a", "colour": "red"}]]}`, `no "colour"`},
 		"runtext.json": {`{"rows": [[{"text": 1}]]}`, "text is text"},
