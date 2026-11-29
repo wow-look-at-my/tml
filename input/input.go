@@ -244,6 +244,9 @@ func (c ColorReport) Dark() bool {
 	return 299*int(c.R)+587*int(c.G)+114*int(c.B) < 128*1000
 }
 
+// Clipboard is the terminal's answer about what its clipboard holds.
+type Clipboard struct{ Text string }
+
 // Scheme is the terminal saying which colour scheme it shows.
 type Scheme struct{ Dark bool }
 

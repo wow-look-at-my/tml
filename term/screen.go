@@ -203,6 +203,12 @@ func (s *Screen) Clipboard(text string) error {
 	return err
 }
 
+// RequestClipboard asks the terminal what the system clipboard holds. The terminal decides whether to answer.
+func (s *Screen) RequestClipboard() error {
+	_, err := io.WriteString(s.out, "\x1b]52;c;?\x1b\\"+attributes)
+	return err
+}
+
 // clean is text without the control characters that would end a sequence early.
 func clean(text string) string {
 	return strings.Map(func(r rune) rune {

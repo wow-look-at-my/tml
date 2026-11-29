@@ -68,6 +68,13 @@ func TestDecoderReadsWhatATerminalSaysAboutItself(t *testing.T) {
 	assert.True(t, input.ColorReport{R: 0x1e, G: 0x1e, B: 0x2e}.Dark())
 	assert.False(t, input.ColorReport{R: 0xf0, G: 0xf0, B: 0xf0}.Dark())
 
+	assert.Equal(t, []any{
+		input.Clipboard{Text: "copied"},
+		input.Clipboard{Text: "né"},
+		input.Clipboard{},
+	}, decode("\x1b]52;c;Y29waWVk\x07\x1b]52;c;bsOp\x1b\\\x1b]52;;\x07"), "what the clipboard holds, with or without padding")
+	assert.Empty(t, decode("\x1b]52;c\x07\x1b]52;c;?\x07\x1b]52;c;not base64!\x07"))
+
 	assert.Empty(t, decode("\x1b]11;#000000\x07\x1b]4;300;rgb:0/0/0\x07\x1b]4;x\x07\x1b]11;rgb:0/0\x07\x1b]11;rgb:zz/0/0\x07"+
 		"\x1b]11;rgb:00000/0/0\x07\x1b]2;title\x07\x1b[?12;40R\x1b[?996;1n\x1b[?1;2u"),
 		"a report in no form a terminal answers in is dropped")
@@ -123,12 +130,14 @@ func TestAScreenSpeaksOutsideTheFrame(t *testing.T) {
 	require.NoError(t, screen.Notify("", "4;ever"))
 	require.NoError(t, screen.Dir("box", "/home/me/my dir"))
 	require.NoError(t, screen.RequestColors(input.SlotForeground, input.SlotBackground, input.SlotCursor, 0, 255))
+	require.NoError(t, screen.RequestClipboard())
 	assert.Equal(t, "\x07"+
 		"\x1b]9;build done\x1b\\"+
 		"\x1b]777;notify;make: all;done\x1b\\"+
 		"\x1b]777;notify;;4;ever\x1b\\"+
 		"\x1b]7;file://box/home/me/my%20dir\x1b\\"+
-		"\x1b]10;?\x1b\\\x1b]11;?\x1b\\\x1b]12;?\x1b\\\x1b]4;0;?\x1b\\\x1b]4;255;?\x1b\\\x1b[c", out.String())
+		"\x1b]10;?\x1b\\\x1b]11;?\x1b\\\x1b]12;?\x1b\\\x1b]4;0;?\x1b\\\x1b]4;255;?\x1b\\\x1b[c"+
+		"\x1b]52;c;?\x1b\\\x1b[c", out.String())
 }
 
 func TestAScreenWriterSaysWhereTheNextCellIsAfterACluster(t *testing.T) {
