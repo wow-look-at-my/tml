@@ -150,7 +150,7 @@ func (c *Cascade) Activate(event Event) (picked *MenuItem, taken bool) {
 
 // Key takes a key, by the name of its stroke. The arrows move the mark through the last open menu. Right, enter
 // and space open a submenu, and left closes one. Enter and space on any other choice pick it. taken is false for
-// a key the menus have no use for.
+// a key the menus have no use for, and for enter and space when no choice is marked.
 func (c *Cascade) Key(stroke string) (picked *MenuItem, taken bool) {
 	level := c.last()
 	switch stroke {
@@ -163,13 +163,15 @@ func (c *Cascade) Key(stroke string) (picked *MenuItem, taken bool) {
 			c.levels = c.levels[:len(c.levels)-1]
 		}
 	case "right", "l", "enter", "space":
+		pick := stroke == "enter" || stroke == "space"
 		if level.selected < 0 || level.selected >= len(level.items) {
-			break
+			// Enter with no mark picks nothing, and the host decides what that does.
+			return nil, !pick
 		}
 		item := &level.items[level.selected]
 		if len(item.Items) > 0 {
 			c.levels = append(c.levels, &menuLevel{items: item.Items})
-		} else if stroke == "enter" || stroke == "space" {
+		} else if pick {
 			return item, true
 		}
 	default:

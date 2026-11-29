@@ -202,6 +202,9 @@ func TestACascadeTakesTheKeys(t *testing.T) {
 		return picked
 	}
 
+	_, taken := r.menu.Key("enter")
+	assert.False(t, taken, "enter with no choice marked is the host's to answer")
+
 	key("up")
 	assert.Equal(t, 2, r.menu.Selected(0), "up from no mark is the last choice")
 	key("down")
@@ -226,7 +229,7 @@ func TestACascadeTakesTheKeys(t *testing.T) {
 	require.NotNil(t, picked)
 	assert.Equal(t, "keys", picked.Action)
 
-	_, taken := r.menu.Key("esc")
+	_, taken = r.menu.Key("esc")
 	assert.False(t, taken, "the host decides what any other key does")
 }
 
