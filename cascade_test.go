@@ -46,7 +46,7 @@ func newCascadeRig(t *testing.T, width, height, x, y int, items []tml.MenuItem) 
 	loaded, err := view(t, cascadeView, tml.Options{})
 	require.NoError(t, err)
 	r := &cascadeRig{t: t, view: loaded, width: width, height: height}
-	r.menu = tml.NewCascade(loaded.UI(), "menu", "app", x, y, items)
+	r.menu = tml.NewCascade(loaded.UI(), "menu", "app", items).At(x, y)
 	r.lines()
 	return r
 }
@@ -153,6 +153,24 @@ func TestACascadeOpensASubmenuBesideTheChoiceThePointerIsOn(t *testing.T) {
 	assert.Equal(t, []int{1, -1}, []int{r.menu.Selected(0), r.menu.Selected(1)})
 }
 
+// The menus are a layer over the view. A menu covers its own cells, and the rest of the view shows.
+func TestACascadeIsALayerOverTheView(t *testing.T) {
+	r := newCascadeRig(t, 40, 8, 1, 0, cascadeItems())
+	r.hover(0, 1)
+	assert.Equal(t, "the view under the menus", r.lines()[6])
+}
+
+func TestACascadeWithNoCellOpensInTheMiddle(t *testing.T) {
+	r := newCascadeRig(t, 40, 9, 0, 0, cascadeItems())
+	r.menu = tml.NewCascade(r.view.UI(), "menu", "app", cascadeItems())
+	lines := r.lines()
+	assert.Equal(t, "              ╭ app ─────╮", lines[2], "a box 12 by 5 in the middle of 40 by 9")
+	assert.Equal(t, "the view under╰──────────╯", lines[6], "it covers its own cells of the view")
+
+	r.hover(0, 0)
+	assert.Contains(t, r.lines()[3], "│ Window > ││ New window │", "a submenu sits beside it all the same")
+}
+
 func TestACascadePicksTheChoiceThatIsClicked(t *testing.T) {
 	r := newCascadeRig(t, 40, 8, 1, 0, cascadeItems())
 
@@ -236,7 +254,8 @@ func TestACascadeKeepsTheMarkInViewInAMenuWithMoreChoicesThanRows(t *testing.T) 
 		items = append(items, tml.MenuItem{Label: label, Action: label})
 	}
 	r := newCascadeRig(t, 20, 5, 0, 0, items)
-	shown := func() string { return strings.Join(r.lines()[1:4], "") }
+	// The rows the box shows, with each run of spaces as one.
+	shown := func() string { return strings.Join(strings.Fields(strings.Join(r.lines()[1:4], "")), " ") }
 
 	assert.Equal(t, "│ a ││ b ││ c │", shown())
 	for range 4 {

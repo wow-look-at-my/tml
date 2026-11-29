@@ -9,11 +9,18 @@
 		<Property name="first" type="int" default="0"/>
 		<Property name="x" type="int" default="0"/>
 		<Property name="y" type="int" default="0"/>
+		<Property name="anchor" type="string" default="topLeft"/>
 		<Property name="beside" type="string" default=""/>
 		<Template>
 			<Menu id="{id}" action="menu" title="{title}" items="{items}" submenus="{submenus}"
-				selected="{selected}" first="{first}" Canvas.x="{x}" Canvas.y="{y}" Canvas.beside="{beside}"/>
+				selected="{selected}" first="{first}"
+				Canvas.x="{x}" Canvas.y="{y}" Canvas.anchor="{anchor}" Canvas.beside="{beside}"/>
 		</Template>
 	</DataTemplate>
-	<Template><Canvas itemsSource="{menus}" itemTemplate="MenuLevel"/></Template>
+	<Template>
+		<Canvas>
+			<Text Canvas.y="6">the view under the menus</Text>
+			<Canvas itemsSource="{menus}" itemTemplate="MenuLevel"/>
+		</Canvas>
+	</Template>
 </Component>

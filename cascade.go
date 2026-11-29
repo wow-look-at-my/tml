@@ -20,8 +20,10 @@ type MenuItem struct {
 // Cascade is an open menu and the submenus open from it. Each of them is one
 // <Menu>, which the view repeats over Levels.
 type Cascade struct {
-	ui     *UI
-	id     string
+	ui *UI
+	id string
+	// placed says that the root menu is at the cell x, y. Without it the root is in the middle of its canvas.
+	placed bool
 	x, y   int
 	levels []*menuLevel
 }
@@ -41,10 +43,16 @@ type menuLevel struct {
 // menuBorder is the rows a <Menu> keeps for its border.
 const menuBorder = 2
 
-// NewCascade opens a menu at a cell of its canvas. id is the id of the root <Menu>. A submenu takes the id that
-// ID reports. ui is the UI of the view that draws the menus.
-func NewCascade(ui *UI, id, title string, x, y int, items []MenuItem) *Cascade {
-	return &Cascade{ui: ui, id: id, x: x, y: y, levels: []*menuLevel{{title: title, items: items, selected: -1}}}
+// NewCascade opens a menu in the middle of its canvas. id is the id of the root <Menu>. A submenu takes the id
+// that ID reports. ui is the UI of the view that draws the menus.
+func NewCascade(ui *UI, id, title string, items []MenuItem) *Cascade {
+	return &Cascade{ui: ui, id: id, levels: []*menuLevel{{title: title, items: items, selected: -1}}}
+}
+
+// At puts the root menu at a cell of its canvas: under the element that was clicked, or at the pointer.
+func (c *Cascade) At(x, y int) *Cascade {
+	c.placed, c.x, c.y = true, x, y
+	return c
 }
 
 // Depth is how many menus are open: the root and its open submenus.
@@ -68,7 +76,7 @@ func (c *Cascade) Items(depth int) []MenuItem { return c.levels[depth].items }
 func (c *Cascade) Selected(depth int) int { return c.levels[depth].selected }
 
 // Levels is the open menus as records, the root first, for an items control over a data template that holds one
-// <Menu>. The fields are id, title, items, submenus, selected, first, x, y and beside.
+// <Menu>. The fields are id, title, items, submenus, selected, first, x, y, anchor and beside.
 func (c *Cascade) Levels() sema.Value {
 	c.settle()
 	records := make([]map[string]sema.Value, len(c.levels))
@@ -81,7 +89,10 @@ func (c *Cascade) Levels() sema.Value {
 				submenus = append(submenus, strconv.Itoa(i))
 			}
 		}
-		x, y, beside := c.x, c.y, ""
+		x, y, anchor, beside := c.x, c.y, "center", ""
+		if c.placed {
+			anchor = "topLeft"
+		}
 		if depth > 0 {
 			// The border of a submenu is one row above the choice that opened it, so its first choice is on that row.
 			parent := c.levels[depth-1]
@@ -96,6 +107,7 @@ func (c *Cascade) Levels() sema.Value {
 			"first":    sema.StringValue(strconv.Itoa(level.first)),
 			"x":        sema.StringValue(strconv.Itoa(x)),
 			"y":        sema.StringValue(strconv.Itoa(y)),
+			"anchor":   sema.StringValue(anchor),
 			"beside":   sema.StringValue(beside),
 		}
 		level.shown = true

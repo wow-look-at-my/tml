@@ -86,6 +86,8 @@ func TestCanvasPlacesAChildBesideAnEarlierOne(t *testing.T) {
 		"a child that asks to stay whole moves back up")
 	assert.Equal(t, Rect{X: 12, Y: 1, W: 8, H: 5}, sub("7", "1", map[string]string{}),
 		"with room on neither side it takes the side with more, and is moved back inside")
+	assert.Equal(t, Rect{X: 8, Y: 1, W: 8, H: 5}, sub("2", "1", map[string]string{"Canvas.anchor": "bottomRight"}),
+		"the other child places it, and its anchor has no say")
 }
 
 func TestCanvasRejectsAChildBesideNothing(t *testing.T) {
@@ -99,9 +101,6 @@ func TestCanvasRejectsAChildBesideNothing(t *testing.T) {
 		{"a later child", el("Canvas", nil,
 			el("Box", map[string]string{"Canvas.beside": "menu"}),
 			el("Box", map[string]string{"id": "menu"})), "no earlier child"},
-		{"an anchor too", el("Canvas", nil,
-			el("Box", map[string]string{"id": "menu"}),
-			el("Box", map[string]string{"Canvas.beside": "menu", "Canvas.anchor": "center"})), "write one"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

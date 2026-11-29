@@ -27,7 +27,6 @@ type canvasPlacement struct {
 func initCanvas(box *Box) error {
 	for i, child := range box.Children {
 		place := canvasPlacement{anchor: defaultAnchor(child)}
-		anchored := false
 		for name, raw := range child.attrs {
 			owner, property, dotted := strings.Cut(name, ".")
 			if !dotted {
@@ -48,7 +47,6 @@ func initCanvas(box *Box) error {
 					err = fmt.Errorf("expected one of %s", strings.Join(anchors, ", "))
 				}
 				place.anchor = raw
-				anchored = true
 			case "beside":
 				// A level of a cascade writes the attribute with no value when it has no parent.
 				if raw != "" {
@@ -63,9 +61,6 @@ func initCanvas(box *Box) error {
 			if err != nil {
 				return &syntax.Error{Pos: child.Pos, Message: fmt.Sprintf("%s: %v", name, err)}
 			}
-		}
-		if place.beside != nil && anchored {
-			return &syntax.Error{Pos: child.Pos, Message: "Canvas.beside and Canvas.anchor both place the child; write one"}
 		}
 		child.canvas = place
 	}
