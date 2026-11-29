@@ -307,6 +307,18 @@ func (p *Program) SetDir(host, path string) {
 	p.outside(func(s *term.Screen) error { return s.Dir(host, path) })
 }
 
+// SetPointer sets the shape of the mouse pointer over the terminal, by its
+// CSS name.
+func (p *Program) SetPointer(shape string) {
+	p.outside(func(s *term.Screen) error { return s.Pointer(shape) })
+}
+
+// Graphics sends one command of the kitty graphics protocol to the terminal,
+// ahead of the next frame. control is the command's keys.
+func (p *Program) Graphics(control string, payload []byte) {
+	p.outside(func(s *term.Screen) error { return s.Graphics(control, payload) })
+}
+
 // RequestColors asks the terminal for colours: a palette index, or one of the input.Slot values. Each answer
 // is a ColorReport message.
 func (p *Program) RequestColors(slots ...int) {

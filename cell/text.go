@@ -199,6 +199,10 @@ func applySGR(params string, style *Style) {
 			*style = style.Reverse(false)
 		case n == 29:
 			*style = style.Strikethrough(false)
+		case n == 53:
+			*style = style.Overline(true)
+		case n == 55:
+			*style = style.Overline(false)
 		case n >= 30 && n <= 37:
 			style.Fg = Indexed(uint8(n - 30))
 		case n == 39:

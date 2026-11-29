@@ -141,7 +141,7 @@ func (b *Buffer) WriteRowPlaced(out *strings.Builder, y, from, to int, profile P
 func (b *Buffer) Used(y int) int {
 	for x := b.W; x > 0; x-- {
 		c := b.cells[y*b.W+x-1]
-		if c.Text != " " || c.Style.Bg.IsSet() || c.Style.on&(Underline|Reverse|Strikethrough) != 0 {
+		if c.Text != " " || c.Style.Bg.IsSet() || c.Style.on&(Underline|Reverse|Strikethrough|Overline) != 0 {
 			return x
 		}
 	}

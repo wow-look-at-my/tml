@@ -70,7 +70,7 @@ func (s *scrim) Overlay(c cell.Canvas) {
 			style.Bg = style.Bg.Blend(s.to, s.percent)
 		}
 		// A blank has no glyph to darken, unless an attribute makes the blank itself visible.
-		if drawn.Text == " " && !style.Has(cell.Underline) && !style.Has(cell.Reverse) && !style.Has(cell.Strikethrough) {
+		if drawn.Text == " " && !style.Has(cell.Underline) && !style.Has(cell.Reverse) && !style.Has(cell.Strikethrough) && !style.Has(cell.Overline) {
 			return style
 		}
 		from := style.Fg

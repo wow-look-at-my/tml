@@ -56,6 +56,8 @@ p.SetDir(host, path)          // tell the terminal the working directory, with O
 p.Notify(title, body)         // ask for a desktop notification, with OSC 9 or OSC 777
 p.SetProgress(state, percent) // show progress on the terminal's window, with OSC 9;4
 p.Bell()                      // ring the terminal's bell
+p.SetPointer(shape)           // set the mouse pointer's shape, with OSC 22; the terminal's own comes back at the end
+p.Graphics(control, payload)  // send one kitty graphics command, for an image the host draws as placeholder cells
 p.SetKeyboard(flags)          // change the kitty keyboard flags, for a program that asked for any
 p.RequestColors(slots...)     // ask for colours; each answer is a tml.ColorReport
 p.Unchanged()                 // inside Update: this message changed nothing, so paint no frame
