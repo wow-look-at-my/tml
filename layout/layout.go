@@ -309,6 +309,7 @@ func (p *pass) build(node *sema.Node) (*Box, error) {
 			Theme:   e.sheet.Palette(),
 			Measure: e.opts.Measure,
 			Frame:   e.phase,
+			Styles:  e.sheet.Paint,
 		})
 		if err != nil {
 			return nil, &syntax.Error{Pos: node.Pos, Message: err.Error()}

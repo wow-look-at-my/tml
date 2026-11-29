@@ -51,6 +51,22 @@ func TestChildOverridesParent(t *testing.T) {
 	assert.Equal(t, 0, resolved.Padding.Horizontal())
 }
 
+// Paint is the colours and text attributes of a named style.
+func TestPaintReadsANamedStyle(t *testing.T) {
+	sheet, err := NewSheet(theme(namedStyle("code", "", map[string]string{"bold": "true", "padding": "1"})), nil)
+	require.NoError(t, err)
+
+	paint, err := sheet.Paint("code")
+	require.NoError(t, err)
+	assert.True(t, paint.Has(cell.Bold))
+
+	_, err = sheet.Paint("nope")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `unknown style "nope"`)
+	_, err = sheet.Paint("")
+	assert.Error(t, err, "an empty name is no style")
+}
+
 func TestInlineAttributesBeatTheNamedStyle(t *testing.T) {
 	sheet, err := NewSheet(theme(namedStyle("card", "", map[string]string{"padding": "2"})), nil)
 	require.NoError(t, err)
