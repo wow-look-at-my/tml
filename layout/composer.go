@@ -25,6 +25,18 @@ func (b *Box) Composer() widget.Composer { return b.composer() }
 // Slot is which of the parent widget's slots this box was written into.
 func (b *Box) Slot() string { return b.slot }
 
+// fills reports the axes on which a child takes all the space its parent gives. This is a star size, or an auto
+// size on a widget that stretches.
+func fills(child *Box) (w, h bool) {
+	w, h = child.width.Kind == sema.LengthStar, child.height.Kind == sema.LengthStar
+	if stretcher, ok := child.Native.(widget.Stretcher); ok {
+		sw, sh := stretcher.Stretch()
+		w = w || sw && child.width.Kind == sema.LengthAuto
+		h = h || sh && child.height.Kind == sema.LengthAuto
+	}
+	return w, h
+}
+
 // arrangement is how this box's widget wants its children handled. The nothing value is the default.
 func arrangement(box *Box) widget.Layout {
 	arranger, ok := box.Native.(widget.Arranger)
@@ -135,10 +147,11 @@ func (e *Engine) arrangeComposer(box *Box, composer widget.Composer) {
 	y := top - shiftY
 	for _, child := range box.Children {
 		w, h := child.desired.W, child.desired.H
-		if child.width.Kind == sema.LengthStar || templated {
+		fillW, fillH := fills(child)
+		if fillW || templated {
 			w = width
 		}
-		if child.height.Kind == sema.LengthStar || templated {
+		if fillH || templated {
 			h = height
 		}
 		// A child may only overflow on an axis the widget declared free. That is what a scrolling region is for; anywhere

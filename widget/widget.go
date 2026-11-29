@@ -119,6 +119,12 @@ type Arranger interface {
 	Arrange() Layout
 }
 
+// Stretcher is a widget that fills its parent on an axis but asks for none of
+// it: a divider. Its measure on that axis does not size the parent.
+type Stretcher interface {
+	Stretch() (w, h bool)
+}
+
 // Anchored is a widget with an opinion about where it belongs on a canvas. A dialog says center.
 type Anchored interface {
 	DefaultAnchor() string

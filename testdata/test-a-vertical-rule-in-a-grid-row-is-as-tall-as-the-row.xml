@@ -1,0 +1,5 @@
+<Grid columns="1,*" rows="auto,auto" gap="0">
+		<Rule orientation="vertical" Grid.row="0" Grid.column="0"/>
+		<Text Grid.row="0" Grid.column="1">one two three four five six</Text>
+		<Text Grid.row="1" Grid.column="1">after</Text>
+	</Grid>

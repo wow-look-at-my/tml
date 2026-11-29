@@ -1,0 +1,8 @@
+<Stack width="*">
+		<Text>before</Text>
+		<Stack orientation="horizontal" gap="1" width="*">
+			<Rule orientation="vertical"/>
+			<Text width="*">one two three four five six seven eight nine ten eleven twelve thirteen fourteen</Text>
+		</Stack>
+		<Text>after</Text>
+	</Stack>

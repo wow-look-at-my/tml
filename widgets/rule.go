@@ -41,12 +41,16 @@ func newRule(ctx widget.Context) (widget.Native, error) {
 	return r, nil
 }
 
-func (r *rule) Measure(maxW, maxH int) (int, int) {
+// Measure asks for one cell along the line.
+func (r *rule) Measure(_, _ int) (int, int) {
 	if r.vertical {
-		return 1, max(1, maxH)
+		return 1, 1
 	}
-	return max(r.measure.Width(r.title), maxW), 1
+	return max(1, r.measure.Width(r.title)), 1
 }
+
+// Stretch fills the parent along the line.
+func (r *rule) Stretch() (w, h bool) { return !r.vertical, r.vertical }
 
 func (r *rule) Draw(c cell.Canvas) {
 	w, h := c.Size()
