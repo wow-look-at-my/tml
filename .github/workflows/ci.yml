@@ -86,6 +86,7 @@ jobs:
         run: node tools/inspector-check/check.mjs
 
       - name: Publish the screenshots
+        id: publish-site
         uses: wow-look-at-my/buildhost/.github/actions/buildhost-publish-site@lkgb
         with:
           # The project name must match the repository name: buildhost's OIDC trust only covers that name, and anything else 404s.
@@ -93,4 +94,17 @@ jobs:
           source_dir: build/shots
           deployment_ref: ${{ github.ref_name }}
           # The README embeds these, so they are served to anyone who opens it.
+          public: 'true'
+
+      # The site upload is the only step that hands bytes to a machine this repository does not own. The server unpacks the archive in its own scratch space, which another publish of a large binary can have filled for a moment. It answers such a failure as a 400 the action never retries. A deploy of the same bytes is a no-op on the server, so one more attempt cannot change what the site holds. An archive that is really unreadable fails both attempts and still fails the job.
+      - name: Let a busy server settle
+        if: steps.publish-site.outcome == 'failure'
+        run: sleep 30
+      - name: Publish the screenshots again
+        if: steps.publish-site.outcome == 'failure'
+        uses: wow-look-at-my/buildhost/.github/actions/buildhost-publish-site@lkgb
+        with:
+          branch: ${{ github.ref_name }}
+          source_dir: build/shots
+          deployment_ref: ${{ github.ref_name }}
           public: 'true'
