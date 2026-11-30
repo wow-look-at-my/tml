@@ -51,14 +51,31 @@ func TestPropsComeFromAFileOfTypedValues(t *testing.T) {
 	assert.NotContains(t, out, "from the file")
 }
 
+// A RichText takes lines of styled runs, so a file of typed values spells them as a list of lines.
+func TestPropsFileSpellsTheRunsOfARichText(t *testing.T) {
+	page, err := runCapture(t, "../testdata/runs/app.tml", "--width", "20", "--height", "3", "--prop", "@../testdata/runs/props.json")
+	require.NoError(t, err)
+	var held inspect.Capture
+	require.NoError(t, json.Unmarshal([]byte(betweenTags(t, page)), &held))
+	rows := strings.Split(held.Frame.Text, "\n")
+	require.GreaterOrEqual(t, len(rows), 3)
+	assert.Equal(t, "plain loud", strings.TrimRight(rows[0], " "))
+	assert.Equal(t, "", strings.TrimRight(rows[1], " "), "an empty line is a blank row")
+	assert.Equal(t, "third line", strings.TrimRight(rows[2], " "))
+}
+
 func TestABadPropsFileSaysWhatIsWrongWithIt(t *testing.T) {
 	dir := t.TempDir()
 	for name, tc := range map[string]struct{ body, want string }{
-		"array.json":  {`[1, 2]`, "expected a JSON object of properties"},
-		"nested.json": {`{"rows": {"a": 1}}`, "rows: a property is text"},
-		"mixed.json":  {`{"rows": [{"a": "b"}, "c"]}`, "this holds both"},
-		"deep.json":   {`{"rows": [[1]]}`, "a list holds text or records"},
-		"null.json":   {`{"rows": [{"a": null}]}`, "a: a property is text"},
+		"array.json":   {`[1, 2]`, "expected a JSON object of properties"},
+		"nested.json":  {`{"rows": {"a": 1}}`, "rows: a property is text"},
+		"mixed.json":   {`{"rows": [{"a": "b"}, "c"]}`, "holds more than one"},
+		"deep.json":    {`{"rows": [[1]]}`, "line 0: run 0: a run is an object"},
+		"runs.json":    {`{"rows": [[{"text": "a", "colour": "red"}]]}`, `no "colour"`},
+		"runtext.json": {`{"rows": [[{"text": 1}]]}`, "text is text"},
+		"runmix.json":  {`{"rows": [[], "c"]}`, "holds more than one"},
+		"listy.json":   {`{"rows": [true]}`, "lines of runs, and this holds bool"},
+		"null.json":    {`{"rows": [{"a": null}]}`, "a: a property is text"},
 	} {
 		path := filepath.Join(dir, name)
 		require.NoError(t, os.WriteFile(path, []byte(tc.body), 0o600))

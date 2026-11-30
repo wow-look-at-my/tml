@@ -1,0 +1,9 @@
+<?xml version="1.1" encoding="UTF-8"?>
+<!-- A view that draws lines of styled runs, which only a file of typed values can spell. -->
+<Component xmlns="urn:tml:v1" name="App">
+	<Import src="./theme.tml"/>
+	<Property name="runs" type="string[]" default=""/>
+	<Template>
+		<RichText id="text" runs="{runs}"/>
+	</Template>
+</Component>

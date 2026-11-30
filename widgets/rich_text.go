@@ -60,6 +60,10 @@ func richRuns(ctx widget.Context) (*widget.Runs, error) {
 		return nil, ctx.Attrs.Errorf("runs", "is required: a widget.Runs")
 	}
 	src := value.Source()
+	// An empty list is no lines, however it was spelled. A list with text in it is not runs.
+	if src == nil && value.Type().IsList && len(value.Items()) == 0 {
+		return widget.NewRuns(nil), nil
+	}
 	if src == nil {
 		return nil, ctx.Attrs.Errorf("runs", "expected a widget.Runs, got %q", value.String())
 	}

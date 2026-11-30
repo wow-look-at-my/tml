@@ -171,6 +171,10 @@ func TestRichTextRunsMustBeRuns(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `<RichText> runs: expected a widget.Runs, got "hello"`)
 
+	_, err = tryRich(sema.ListValue([]string{"a"}), "")
+	require.Error(t, err, "a list with text in it is not runs")
+	assert.Contains(t, err.Error(), "<RichText> runs: expected a widget.Runs")
+
 	_, err = tryRich(widget.NewRows([][]string{{"a"}}).Value(), "")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "<RichText> runs: expected a widget.Runs, got *widget.Rows")
@@ -194,4 +198,13 @@ func TestRichTextWithNoLinesDrawsNothing(t *testing.T) {
 		assert.Equal(t, 0, h)
 		assert.Equal(t, "   \n   ", widgettest.Text(native, 3, 2))
 	}
+}
+
+// An empty list is no lines, so a file of typed values can spell a RichText with nothing to draw.
+func TestRichTextTakesAnEmptyListAsNoLines(t *testing.T) {
+	native, err := tryRich(sema.ListValue(nil), "")
+	require.NoError(t, err)
+	w, h := native.Measure(10, 5)
+	assert.Equal(t, 0, w)
+	assert.Equal(t, 0, h)
 }

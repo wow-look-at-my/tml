@@ -43,10 +43,11 @@ func (e *Engine) arrange(box *Box, rect Rect) {
 		// A decorator gives each child the whole content box, clamped to what the child asked for unless it is star-sized
 		for _, child := range box.Children {
 			w, h := child.desired.W, child.desired.H
-			if child.width.Kind == sema.LengthStar {
+			fillW, fillH := fills(child)
+			if fillW {
 				w = box.Content.W
 			}
-			if child.height.Kind == sema.LengthStar {
+			if fillH {
 				h = box.Content.H
 			}
 			w, h = min(w, box.Content.W), min(h, box.Content.H)
@@ -69,6 +70,21 @@ func stale(box *Box, rect Rect) bool {
 		return true
 	}
 	return rect.W < box.desired.W
+}
+
+// stackShare is the star weight of a child along the stack's axis. A stretching widget has a weight of one, as `*` does.
+func stackShare(child *Box, vertical bool) int {
+	length := child.width
+	if vertical {
+		length = child.height
+	}
+	if length.Kind == sema.LengthStar {
+		return length.Weight
+	}
+	if fillW, fillH := fills(child); vertical && fillH || !vertical && fillW {
+		return 1
+	}
+	return 0
 }
 
 func (e *Engine) arrangeStack(box *Box) {
@@ -97,12 +113,12 @@ func (e *Engine) arrangeStack(box *Box) {
 		if !stackPlaces(child, vertical) {
 			continue
 		}
-		length, size := child.width, child.desired.W
+		size := child.desired.W
 		if vertical {
-			length, size = child.height, child.desired.H
+			size = child.desired.H
 		}
-		if length.Kind == sema.LengthStar {
-			weight += length.Weight
+		if share := stackShare(child, vertical); share > 0 {
+			weight += share
 			continue
 		}
 		used += size
@@ -130,28 +146,29 @@ func (e *Engine) arrangeStack(box *Box) {
 			offset += gap
 		}
 		first = false
-		mainLength, crossLength := child.width, child.height
+		fillW, fillH := fills(child)
 		main := child.desired.W
 		crossAvailable := box.Content.H
 		cross := child.desired.H
+		crossFills := fillH
 		if vertical {
-			mainLength, crossLength = child.height, child.width
 			main = child.desired.H
 			crossAvailable = box.Content.W
 			cross = child.desired.W
+			crossFills = fillW
 		}
 
-		if mainLength.Kind == sema.LengthStar {
+		if share := stackShare(child, vertical); share > 0 {
 			// The last star child takes the rounding remainder so the row or column always fills exactly.
-			if remainingWeight == mainLength.Weight {
+			if remainingWeight == share {
 				main = remaining
 			} else {
-				main = leftover * mainLength.Weight / weight
+				main = leftover * share / weight
 			}
 			remaining -= main
-			remainingWeight -= mainLength.Weight
+			remainingWeight -= share
 		}
-		if crossLength.Kind == sema.LengthStar {
+		if crossFills {
 			cross = crossAvailable
 		}
 		cross = min(cross, crossAvailable)

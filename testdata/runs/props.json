@@ -1,0 +1,7 @@
+{
+	"runs": [
+		[{ "text": "plain " }, { "text": "loud", "style": "loud" }],
+		[],
+		[{ "text": "third line" }]
+	]
+}

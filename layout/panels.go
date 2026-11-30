@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/wow-look-at-my/tml/sema"
 	"github.com/wow-look-at-my/tml/syntax"
 	"github.com/wow-look-at-my/tml/widget"
 )
@@ -115,10 +114,11 @@ func (e *Engine) measureFill(box *Box, inner Constraints) Size {
 func (e *Engine) arrangeCanvas(box *Box) {
 	for _, child := range box.Children {
 		w, h := child.desired.W, child.desired.H
-		if child.width.Kind == sema.LengthStar {
+		fillW, fillH := fills(child)
+		if fillW {
 			w = box.Content.W
 		}
-		if child.height.Kind == sema.LengthStar {
+		if fillH {
 			h = box.Content.H
 		}
 		w = min(w, box.Content.W)

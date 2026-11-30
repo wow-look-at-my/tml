@@ -336,6 +336,8 @@ if row, ok := strings.CutPrefix(event.Part, "toggle:"); ok {
 | `Spinner` | `kind`, `color` | It animates itself; see [Animation](#animation). |
 | `Badge` | `label` | A padded chip. |
 
+A `Rule` asks for one cell and stretches over the row or column its parent settled on. A vertical rule beside wrapped text is as tall as the text. Along a stack's own axis it takes the leftover, as `*` does. An explicit `width` or `height` wins.
+
 A `Sparkline` is one row unless the element says otherwise. With a `height` it fills every row it is given: a bar fills whole cells from the bottom. A partial block is its top.
 
 ```xml
@@ -466,6 +468,7 @@ Then opt into whatever else applies:
 | `Arranger` | Says how those children are measured and placed -- fill, free (overflowing), or offset. |
 | `Slotted` | Names the regions content can be written into, so a misspelt `<Button.Contnt>` fails when the view loads. |
 | `Templated` | Names another element the engine wraps the children in, the way a WPF control template is a Border around a ContentPresenter. `Bind` hands that element back, so the widget's state can steer how it draws. `Button` is a templated `Border`. |
+| `Stretcher` | Fills its parent on an axis but asks for none of it, so it never sizes a row or a column. `Rule` does. |
 | `Anchored` | An opinion about where it sits on a `Canvas`. `Popup` says centre. |
 | `Contained` | A `Canvas` keeps it whole on screen, and moves it back inside when it is placed across an edge. `Menu` asks for this. |
 
