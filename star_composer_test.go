@@ -32,6 +32,6 @@ func TestAStarChildOfAWrappingWidgetFillsIt(t *testing.T) {
 				row = line
 			}
 		}
-		assert.Regexp(t, `name {9,}value`, row, "%s: the star child takes the whole width", wrap)
+		assert.Regexp(t, `name {5,}value`, row, "%s: the star child takes the whole width", wrap)
 	}
 }

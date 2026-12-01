@@ -83,8 +83,6 @@ func (e *Engine) measureComposer(box *Box, inner Constraints) Size {
 		content.W = max(content.W, size.W)
 		content.H += size.H
 	}
-	// A star child measures as no size, so an auto-sized widget around it would collapse it to nothing.
-	content = fillForStars(box, content, child)
 
 	// A free axis measured the children at their full extent, which is not what the widget occupies.
 	if want.FreeW && inner.MaxW > 0 {
