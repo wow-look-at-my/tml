@@ -106,6 +106,17 @@ Every widget also takes the style attributes. Anything a widget does not claim g
 </Area>
 ```
 
+**`Reveal` draws its content only while the pointer is on it.** Away from the pointer its cells go back to the fill behind them. It keeps its size in both states, so the text around it never moves when it shows. Like a scrim, it takes the hover of the element around it. A show inside an `Area` shows while the pointer is anywhere on that area. The host renders nothing for a pointer move.
+
+`on="false"` shows the content always:
+
+```xml
+<Area id="row">
+	<Text>{name}</Text>
+	<Reveal on="{not running}"><Text>{time}</Text></Reveal>
+</Area>
+```
+
 `Scrollbox` is where the pointer-only rule earns itself. It never takes focus, and its clipping is real. A control scrolled out of view is not in the frame's geometry. A click where it used to be finds nothing.
 
 **`contentHeight` is for content too long to lay out.** A layout of the whole conversation, to show fifty rows of it, costs what the conversation costs, on every frame. Measured at 200x50, a transcript of 10 000 rows is 758 ms. One of 1 000 rows is 80 ms. A frame is 16 ms. Hand over the rows on screen instead and say how many there are altogether:
