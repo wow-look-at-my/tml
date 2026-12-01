@@ -13,6 +13,7 @@ func Library() *widget.Registry {
 		BindFactory("Scrollbox", factory(newScrollbox, scrollboxAttrs)).
 		BindFactory("Area", factory(newArea, areaAttrs)).
 		BindFactory("Scrim", factory(newScrim, scrimAttrs)).
+		BindFactory("Reveal", factory(newReveal, revealAttrs)).
 		BindFactory("Button", slotted(newButton, buttonAttrs, buttonSlots)).
 		BindFactory("Textbox", factory(newTextbox, textboxAttrs)).
 		BindFactory("TextArea", factory(newTextArea, textareaAttrs)).
