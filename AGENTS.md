@@ -77,7 +77,9 @@ Other content too long to lay out goes through `Scrollbox`'s `contentHeight`. Th
 
 A menu with submenus is a `tml.Cascade` (`cascade.go`). It keeps the open menus of one menu, and takes the pointer, the keys and the clicks from the host. Each open menu is one `<Menu>`, a submenu beside the choice that opened it. See docs/widgets.md.
 
-A list of data-template items too long to lay out scrolls through `tml.Window` (`window.go`). `View.ItemHeight` measures one item with the engine. As a result, the host keeps no row count of its own. The window owns the position, both ends and the follow. Its `Slice` is the items and the `Scrollbox` offset. A host that loads older items above the ones on screen reads the place with `Position` and sets it with `Place`. See docs/widgets.md.
+A list of data-template items too long to lay out scrolls through `tml.Window` (`window.go`). `View.ItemHeight` measures one item with the engine. As a result, the host keeps no row count of its own. The window owns the position, both ends and the follow. Its `Slice` is the items and the `Scrollbox` offset. A host that loads older items above the ones on screen reads the place with `Position` and sets it with `Place`.
+
+See docs/widgets.md.
 
 ## Parsing
 
