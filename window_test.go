@@ -79,6 +79,41 @@ func TestAWindowScrolledAwayKeepsItsPlaceAsItemsArrive(t *testing.T) {
 	assert.True(t, w.Slice(heights{3, 3, 3, 3}, 4).Below)
 }
 
+// A host that puts items above the ones on screen moves the place by the count it added. The reader then sees the
+// same rows, and the new items are above them.
+func TestAPlacedWindowShowsTheSameRowsAfterItemsArriveAbove(t *testing.T) {
+	list := heights{3, 3, 3}
+	w := tml.NewWindow()
+	w.Scroll(-3, list, 4)
+	before := w.Slice(list, 4)
+	item, row := w.Position()
+	assert.Equal(t, before.Last, item, "the place is the item the window ends on")
+	assert.Equal(t, 2, row, "and the row in it")
+
+	grown := heights{2, 5, 3, 3, 3}
+	w.Place(item+2, row)
+	after := w.Slice(grown, 4)
+
+	assert.Equal(t, before.First+2, after.First)
+	assert.Equal(t, before.Last+2, after.Last)
+	assert.Equal(t, before.Offset, after.Offset, "the same rows of the first item are hidden")
+	assert.True(t, after.Above, "the items that arrived are above the window")
+	assert.False(t, w.Following(), "a placed window does not follow its list")
+}
+
+// A place past either end of the list comes back onto it, as a scroll past the end does.
+func TestAPlacePastTheListComesBackOntoIt(t *testing.T) {
+	list := heights{3, 3, 3}
+
+	w := tml.NewWindow()
+	w.Place(99, 99)
+	assert.Equal(t, tml.NewWindow().Slice(list, 4), w.Slice(list, 4), "a place past the end is the newest row")
+	assert.True(t, w.Following(), "and the newest row follows the list")
+
+	w.Place(-5, -5)
+	assert.Equal(t, tml.Slice{First: 0, Last: 1, Offset: 0, Below: true}, w.Slice(list, 4), "a place before the start is the first full screen")
+}
+
 func TestAnEmptyListHasNothingOnScreen(t *testing.T) {
 	w := tml.NewWindow()
 	w.Scroll(-1, heights{0, 0}, 4)

@@ -26,6 +26,15 @@ func (w *Window) Following() bool { return w.follow }
 // Follow moves the window to the newest row and keeps it there.
 func (w *Window) Follow() { w.follow = true }
 
+// Position is the item the window ends on and the row in that item, as the last Slice or Scroll left them.
+func (w *Window) Position() (item, row int) { return w.item, w.row }
+
+// Place puts the bottom row of the window on a row of an item, and the window
+// stops following its list.
+func (w *Window) Place(item, row int) {
+	w.item, w.row, w.follow = max(0, item), max(0, row), false
+}
+
 // Slice is the part of a list a window of some height shows.
 type Slice struct {
 	// First and Last are the items on screen, oldest first. A list with no row to draw gives a negative First.
