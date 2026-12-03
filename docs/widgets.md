@@ -129,7 +129,9 @@ The same measurement windowed is **7.2 ms and flat**: 7.1 at many rows, 7.2 at 1
 
 It owns the content, so only it can say which rows the offset selects.
 
-**A list of items windows through `tml.Window`, not through a count of the host's own.** A conversation is a list of messages, each a data template, and the host does not know how many rows the engine draws one in. `View.ItemHeight(template, item, width)` asks the engine: it measures one item and publishes nothing. A `Window` keeps the scroll position as an item and a row in it, the bottom row on screen. Its `Slice` names the items on screen and the offset that hides the rows above the window. The host hands those items over whole, with no `contentHeight`:
+**A list of items windows through `tml.Window`, not through a count of the host's own.** A conversation is a list of messages, each a data template, and the host does not know how many rows the engine draws one in. `View.ItemHeight(template, item, width)` asks the engine: it measures one item and publishes nothing. A `Window` keeps the scroll position as an item and a row in it, the bottom row on screen. Its `Slice` names the items on screen and the offset that hides the rows above the window. `Position` reads that item and row back, and `Place` sets them.
+
+A host that loads older items above the ones on screen adds their count to the item. The host places the window there, so the reader sees the same rows. The host hands those items over whole, with no `contentHeight`:
 
 ```go
 s := win.Slice(list, rows)   // list reports each item's ItemHeight
