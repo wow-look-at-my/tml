@@ -93,7 +93,9 @@ type UI struct {
 	drag string
 	// dragGrab is the row of the thumb the pointer holds, and dragAt the offset the drag last asked for.
 	dragGrab, dragAt int
-	tips             tooltips
+	// scrollRest is the part of a row a measured scroll has left over.
+	scrollRest float64
+	tips       tooltips
 }
 
 // pointerState is what a frame draws of the pointer: the element under it,
@@ -239,6 +241,18 @@ func (u *UI) pointer(msg input.Mouse) []Event {
 			return u.at(target, Scrolled, -1, msg)
 		case input.WheelDown:
 			return u.at(target, Scrolled, 1, msg)
+		}
+	case input.Scroll:
+		target := u.hit(msg.X, msg.Y)
+		if target == "" {
+			return nil
+		}
+		// A touchpad sends parts of a row. The parts add up, and each whole row is a notch.
+		u.scrollRest += msg.Rows
+		whole := int(u.scrollRest)
+		u.scrollRest -= float64(whole)
+		if whole != 0 {
+			return u.at(target, Scrolled, whole, msg)
 		}
 	}
 	return nil

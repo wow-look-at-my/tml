@@ -17,6 +17,8 @@ func isTerminal(uintptr) bool { return false }
 
 func size(uintptr) (width, height int, err error) { return 0, 0, errUnsupported }
 
+func cellSize(uintptr) (width, height int) { return 0, 0 }
+
 func makeRaw(uintptr) (func() error, error) { return nil, errUnsupported }
 
 // NotifyResize does nothing here.

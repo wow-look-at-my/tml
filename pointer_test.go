@@ -59,6 +59,26 @@ func TestAClickCarriesItsModifiers(t *testing.T) {
 	assert.Equal(t, "row:0", events[0].Part)
 }
 
+// A measured scroll arrives in parts of a row. The parts add up, and each whole row is one notch of Scrolled.
+func TestAMeasuredScrollAddsUpToWholeRows(t *testing.T) {
+	loaded := interactive(t, pointerTable, 20, 4)
+	list := targetOf(t, loaded, "list")
+	part := func(rows float64) []tml.Event {
+		return loaded.UI().Update(input.Mouse{X: list.Box.X, Y: list.Box.Y, Action: input.Scroll, Rows: rows})
+	}
+	assert.Empty(t, part(0.4))
+	assert.Empty(t, part(0.4))
+	events := part(0.4)
+	require.Len(t, events, 1, "the third part completes a row")
+	assert.Equal(t, tml.Scrolled, events[0].Kind)
+	assert.Equal(t, "list", events[0].ID)
+	assert.Equal(t, 1, events[0].Delta)
+
+	events = part(-2.5)
+	require.Len(t, events, 1)
+	assert.Equal(t, -2, events[0].Delta, "a large part moves every whole row it holds")
+}
+
 // Dragging the thumb scrolls by the rows the content has to move, as Scrolled events, and releasing ends the drag
 // without a click.
 func TestDraggingTheScrollbarScrolls(t *testing.T) {

@@ -16,6 +16,9 @@ func isTerminal(fd uintptr) bool {
 	return windows.GetConsoleMode(windows.Handle(fd), &mode) == nil
 }
 
+// cellSize is zero: the console reports no pixel size.
+func cellSize(uintptr) (width, height int) { return 0, 0 }
+
 func size(fd uintptr) (width, height int, err error) {
 	var info windows.ConsoleScreenBufferInfo
 	if err := windows.GetConsoleScreenBufferInfo(windows.Handle(fd), &info); err != nil {

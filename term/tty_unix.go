@@ -28,6 +28,14 @@ func size(fd uintptr) (width, height int, err error) {
 	return int(ws.Col), int(ws.Row), nil
 }
 
+func cellSize(fd uintptr) (width, height int) {
+	ws, err := unix.IoctlGetWinsize(int(fd), unix.TIOCGWINSZ)
+	if err != nil || ws.Col == 0 || ws.Row == 0 {
+		return 0, 0
+	}
+	return int(ws.Xpixel) / int(ws.Col), int(ws.Ypixel) / int(ws.Row)
+}
+
 func makeRaw(fd uintptr) (func() error, error) {
 	old, err := unix.IoctlGetTermios(int(fd), ioctlReadTermios)
 	if err != nil {

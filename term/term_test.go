@@ -104,6 +104,39 @@ func TestDecoderReadsThePointer(t *testing.T) {
 	assert.Empty(t, decode("\x1b[<0;5M"), "a report with no row is dropped")
 }
 
+// A detailed report carries a scroll as a distance: parts of a notch from a wheel, pixels from a touchpad.
+func TestDecoderReadsDetailedPointerReports(t *testing.T) {
+	d := &Decoder{CellWidth: 10, CellHeight: 20}
+	one := func(s string) any {
+		values := d.Feed([]byte(s))
+		require.Len(t, values, 1, s)
+		return values[0]
+	}
+	assert.Equal(t, input.Mouse{X: 9, Y: 4, Action: input.Scroll, Rows: 1},
+		one("\x1b[>4:111;10;5;95;83;0;1;9:520000;0;120;1:5000;1;0;0M"), "one notch of a wheel, down")
+	assert.Equal(t, input.Mouse{X: 9, Y: 4, Action: input.Scroll, Rows: -0.25, Mod: input.Shift},
+		one("\x1b[>4:112;10;5;95;83;0;2;9:530000;0;5:1;2;2;2;0M"), "five pixels up is a quarter of a row")
+	assert.Equal(t, input.Mouse{X: 9, Y: 4, Action: input.Scroll, Cols: 0.5},
+		one("\x1b[>4:113;10;5;95;83;0;1;9:540000;5;0;2;2;2;1M"), "five pixels right is half a column")
+	assert.Equal(t, input.Mouse{X: 4, Y: 2, Button: input.ButtonLeft, Action: input.Press},
+		one("\x1b[>1:114;5;3;45;50;1;1;9:550000;1;1M"))
+	assert.Equal(t, input.Mouse{X: 4, Y: 2, Button: input.ButtonRight, Action: input.Release},
+		one("\x1b[>2:115;5;3;45;50;0;1;9:560000;3;1M"))
+	assert.Equal(t, input.Mouse{X: 5, Y: 3, Button: input.ButtonNone, Action: input.Motion},
+		one("\x1b[>3:116;6;4;55;70;0;1;9:570000M"))
+	assert.Equal(t, input.Mouse{X: 5, Y: 3, Button: input.ButtonLeft, Action: input.Motion, Mod: input.Ctrl},
+		one("\x1b[>3:117;6;4;55;70;1;5;9:580000M"), "a drag names the button held")
+
+	assert.Empty(t, d.Feed([]byte("\x1b[>4:118;10;5;95;83;0;1;9:590000;0;0;2;2;1;0M")), "a gesture that starts moves nothing")
+	assert.Empty(t, d.Feed([]byte("\x1b[>5:119;10;5;95;83;0;1;9:600000M")), "the pointer coming in is no event")
+	assert.Empty(t, d.Feed([]byte("\x1b[>1:120;5;3;45;50;8;1;9:610000;4;1M")), "a button past the third is dropped")
+	assert.Empty(t, d.Feed([]byte("\x1b[>4:121;10;5M")), "a short report is dropped")
+
+	var unsized Decoder
+	assert.Empty(t, unsized.Feed([]byte("\x1b[>4:112;10;5;95;83;0;1;9:530000;0;5;2;2;2;0M")), "pixels mean nothing with no cell size")
+	assert.Len(t, unsized.Feed([]byte("\x1b[>4:111;10;5;95;83;0;1;9:520000;0;120;1;1;0;0M")), 1, "a notch needs no cell size")
+}
+
 // A paste arrives as one value, however the terminal cut it up, and a key sequence inside it is text.
 func TestDecoderReadsAPasteAsOneValue(t *testing.T) {
 	assert.Equal(t, []any{input.Paste{Text: "hi\x1b[Athere"}, input.Key{Code: 'x', Text: "x"}},
@@ -155,6 +188,21 @@ func TestFullScreenDrawsAndLeaves(t *testing.T) {
 	out.Reset()
 	require.NoError(t, screen.Leave())
 	assert.Equal(t, "\x1b[?1000l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?1004l\x1b[?25h\x1b[?1049l", out.String())
+}
+
+// The measured scroll reports are asked for with the pointer, and given back.
+func TestFullScreenAsksForMeasuredScrolls(t *testing.T) {
+	var out bytes.Buffer
+	screen := NewScreen(&out, Options{Mouse: true, Scroll: true})
+	require.NoError(t, screen.Enter())
+	assert.Contains(t, out.String(), "\x1b[?1006h\x1b[?5523h")
+	out.Reset()
+	require.NoError(t, screen.Leave())
+	assert.Contains(t, out.String(), "\x1b[?1006l\x1b[?5523l")
+
+	out.Reset()
+	require.NoError(t, NewScreen(&out, Options{Scroll: true}).Enter())
+	assert.NotContains(t, out.String(), "5523", "the reports are pointer reports, so they need the pointer")
 }
 
 // The second frame writes only the cells that changed, which is the whole point of keeping the first.
