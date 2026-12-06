@@ -112,8 +112,8 @@ func TestDecoderReadsDetailedPointerReports(t *testing.T) {
 		require.Len(t, values, 1, s)
 		return values[0]
 	}
-	assert.Equal(t, input.Mouse{X: 9, Y: 4, Action: input.Scroll, Rows: 1},
-		one("\x1b[>4:111;10;5;95;83;0;1;9:520000;0;120;1:5000;1;0;0M"), "one notch of a wheel, down")
+	assert.Equal(t, input.Mouse{X: 9, Y: 4, Action: input.Scroll, Rows: 5},
+		one("\x1b[>4:111;10;5;95;83;0;1;9:520000;0;120;1:5000;1;0;0M"), "one notch of a wheel, down, at the five cells the terminal names")
 	assert.Equal(t, input.Mouse{X: 9, Y: 4, Action: input.Scroll, Rows: -0.25, Mod: input.Shift},
 		one("\x1b[>4:112;10;5;95;83;0;2;9:530000;0;5:1;2;2;2;0M"), "five pixels up is a quarter of a row")
 	assert.Equal(t, input.Mouse{X: 9, Y: 4, Action: input.Scroll, Cols: 0.5},

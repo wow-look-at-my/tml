@@ -107,7 +107,7 @@ tml.ProgramOptions{
 
 The last four are a conversation with the terminal, so a program with no input has none of them. A program that ends waits a moment for an answer still on its way. An answer that came later is typed into the shell.
 
-A program with the pointer asks for measured scrolls, which is mode 5523 of the kitty terminal. A terminal with that mode sends a `tml.Mouse` whose action is `Scroll`. Its `Rows` and `Cols` are the distance, where one is a notch of a wheel or one cell of touchpad travel. A touchpad sends parts of one. `UI` adds the parts up and reports each whole row as a `Scrolled` event. A terminal without the mode sends `Wheel` notches as before.
+A program with the pointer asks for measured scrolls, which is mode 5523 of the kitty terminal. A terminal with that mode sends a `tml.Mouse` whose action is `Scroll`. Its `Rows` and `Cols` are the cells the content moves, at the rate the system scrolls content outside a terminal. A touchpad moves the content with the fingers, pixel for pixel, so it sends parts of a cell. A wheel notch is the cells the terminal says it moves its own content. `UI` adds the parts up and reports each whole row as a `Scrolled` event. A terminal without the mode sends `Wheel` notches as before.
 
 The program asks only where the terminal says how many pixels a cell has.
 

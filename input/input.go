@@ -202,7 +202,7 @@ type Mouse struct {
 	Button Button
 	Action Action
 	Mod    Mod
-	// Rows and Cols are the distance of a Scroll, and zero for every other action.
+	// Rows and Cols are the cells a Scroll moves the content.
 	Rows, Cols float64
 }
 

@@ -465,6 +465,8 @@ const (
 	unitPixel = 2
 	// clickParts is the parts a terminal divides one notch of a wheel into.
 	clickParts = 120
+	// defaultNotchCells is the cells one notch moves where the terminal does not say.
+	defaultNotchCells = 3
 )
 
 // detailed reads a pointer report of the kind. The kind, the cell, the pixel, the held buttons, the modifiers and
@@ -515,7 +517,12 @@ func (d *Decoder) detailed(body string) any {
 		event.Action = input.Scroll
 		switch first(10) {
 		case unitClick:
-			event.Cols, event.Rows = signed(8)/clickParts, signed(9)/clickParts
+			// The terminal names the cells it moves its own content for one notch, in thousandths.
+			cells := float64(defaultNotchCells)
+			if len(fields[10]) > 1 && fields[10][1] > 0 {
+				cells = float64(fields[10][1]) / 1000
+			}
+			event.Cols, event.Rows = signed(8)/clickParts*cells, signed(9)/clickParts*cells
 		case unitPixel:
 			if d.CellWidth <= 0 || d.CellHeight <= 0 {
 				return nil
