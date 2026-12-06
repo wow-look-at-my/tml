@@ -64,7 +64,7 @@ func TestAMeasuredScrollAddsUpToWholeRows(t *testing.T) {
 	loaded := interactive(t, pointerTable, 20, 4)
 	list := targetOf(t, loaded, "list")
 	part := func(rows float64) []tml.Event {
-		return loaded.UI().Update(input.Mouse{X: list.Box.X, Y: list.Box.Y, Action: input.Scroll, Rows: rows})
+		return loaded.UI().Update(input.Mouse{X: list.Box.X + list.Box.W - 1, Y: list.Box.Y, Action: input.Scroll, Rows: rows})
 	}
 	assert.Empty(t, part(0.4))
 	assert.Empty(t, part(0.4))
