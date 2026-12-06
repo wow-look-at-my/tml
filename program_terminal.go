@@ -44,9 +44,12 @@ func (p *Program) enter() (stops []func(), err error) {
 	restoreOutput := term.EnableOutput(p.out)
 	stops = append(stops, func() { _ = restoreOutput() })
 
+	p.measureCell()
 	p.screen = term.NewScreen(p.out, term.Options{
-		Inline:  p.opts.Inline,
-		Mouse:   hasInput && !p.opts.NoMouse && !p.opts.Inline,
+		Inline: p.opts.Inline,
+		Mouse:  hasInput && !p.opts.NoMouse && !p.opts.Inline,
+		// A scroll in pixels is only a distance in rows where the cell's height is known.
+		Scroll:  p.cellHeight.Load() > 0,
 		Paste:   hasInput,
 		Profile: cell.DetectProfile(p.opts.Env, p.tty),
 		// A question needs somebody to read the answer.
@@ -134,8 +137,16 @@ func (p *Program) leave(stops []func()) {
 	close(p.done)
 }
 
+// measureCell reads the pixels of one cell, which change with the font.
+func (p *Program) measureCell() {
+	width, height := term.CellSize(p.out)
+	p.cellWidth.Store(int32(width))
+	p.cellHeight.Store(int32(height))
+}
+
 // measure reads the screen's size, and reports whether it changed.
 func (p *Program) measure() bool {
+	p.measureCell()
 	width, height := p.opts.Width, p.opts.Height
 	if width <= 0 || height <= 0 {
 		w, h, err := term.Size(p.out)
@@ -178,6 +189,7 @@ func (p *Program) read(reader term.Reader) {
 		n, err := reader.Read(buf)
 		mu.Lock()
 		round++
+		decoder.CellWidth, decoder.CellHeight = int(p.cellWidth.Load()), int(p.cellHeight.Load())
 		values := decoder.Feed(buf[:n])
 		if decoder.Pending() {
 			// Bytes that end inside a sequence wait a moment for the rest. A lone ESC that stays alone is the key.

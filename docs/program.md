@@ -18,7 +18,7 @@ err := tml.Run(view, app)
 ```text
 tml.Resize   the screen's size: one before the first frame, one for each change
 tml.Key      one key press:        key.String() is "a", "A", "enter", "ctrl+c", "shift+tab", "space"
-tml.Mouse    one pointer event:    press, release, motion or a wheel notch, at a cell
+tml.Mouse    one pointer event:    press, release, motion, a wheel notch or a measured scroll, at a cell
 tml.Paste    pasted text, as one value
 tml.Event    what the focus ring made of an input value: Activated, FocusMoved, Scrolled, Changed, Menu
 tml.RepaintMsg  the inspector asking for a new frame
@@ -106,6 +106,12 @@ tml.ProgramOptions{
 ```
 
 The last four are a conversation with the terminal, so a program with no input has none of them. A program that ends waits a moment for an answer still on its way. An answer that came later is typed into the shell.
+
+A program with the pointer asks for measured scrolls, which is mode 5523 of the kitty terminal. A terminal with that mode sends a `tml.Mouse` whose action is `Scroll`. Its `Rows` and `Cols` are the cells the content moves, at the rate the system scrolls content outside a terminal. A touchpad moves the content with the fingers, pixel for pixel, so it sends parts of a cell. A wheel notch is the cells the terminal says it moves its own content. `UI` adds the parts up and reports each whole row as a `Scrolled` event.
+
+A terminal without the mode sends `Wheel` notches as before.
+
+The program asks only where the terminal says how many pixels a cell has.
 
 The program shows a control's `tooltip` once the pointer rests on the control for `TooltipDelay`. It does this for an app that keeps the pointer values for itself too. See docs/widgets.md §Tooltips.
 

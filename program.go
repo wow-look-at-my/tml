@@ -133,8 +133,10 @@ type Program struct {
 
 	screen        *term.Screen
 	width, height int
-	tty           bool
-	dirty         bool
+	// cellWidth and cellHeight are the pixels of one cell, which the reader turns a scroll in pixels into rows with.
+	cellWidth, cellHeight atomic.Int32
+	tty                   bool
+	dirty                 bool
 	// stale says a message changed what the last layout published, so the next input needs a fresh layout.
 	stale     bool
 	unchanged bool

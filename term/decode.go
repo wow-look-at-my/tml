@@ -18,6 +18,8 @@ type Decoder struct {
 	// paste holds the text of a bracketed paste while it is still arriving.
 	paste   strings.Builder
 	pasting bool
+	// CellWidth and CellHeight are the size of a cell in pixels.
+	CellWidth, CellHeight int
 }
 
 const (
@@ -209,6 +211,9 @@ func (d *Decoder) csi(p []byte, final bool) (any, int) {
 
 	if strings.HasPrefix(body, "<") && (last == 'M' || last == 'm') {
 		return mouse(body[1:], last == 'm'), used
+	}
+	if strings.HasPrefix(body, ">") && last == 'M' {
+		return d.detailed(body[1:]), used
 	}
 	if strings.ContainsAny(body, "?>=$") {
 		return report(body, last), used
@@ -447,6 +452,93 @@ func numbers(body string) []int {
 		out[i], _ = strconv.Atoi(field)
 	}
 	return out
+}
+
+// The kinds of a detailed pointer report, and the units of its scroll distance.
+const (
+	detailPress   = 1
+	detailRelease = 2
+	detailMotion  = 3
+	detailScroll  = 4
+
+	unitClick = 1
+	unitPixel = 2
+	// clickParts is the parts a terminal divides one notch of a wheel into.
+	clickParts = 120
+	// defaultNotchCells is the cells one notch moves where the terminal does not say.
+	defaultNotchCells = 3
+)
+
+// detailed reads a pointer report of the kind. The kind, the cell, the pixel, the held buttons, the modifiers and
+// the time, then what the kind adds. A scroll adds its distance, with the unit that distance is in.
+func (d *Decoder) detailed(body string) any {
+	fields := subfields(body)
+	if len(fields) < 8 {
+		return nil
+	}
+	first := func(i int) int {
+		if i < len(fields) {
+			return fields[i][0]
+		}
+		return 0
+	}
+	// A negative number is its size, then a one after a colon.
+	signed := func(i int) float64 {
+		if i < len(fields) && len(fields[i]) > 1 && fields[i][1] == 1 {
+			return -float64(fields[i][0])
+		}
+		return float64(first(i))
+	}
+	event := input.Mouse{X: first(1) - 1, Y: first(2) - 1, Mod: modifiers(first(6))}
+	button := func(n int) input.Button {
+		if n >= 1 && n <= 3 {
+			return []input.Button{input.ButtonLeft, input.ButtonMiddle, input.ButtonRight}[n-1]
+		}
+		return input.ButtonNone
+	}
+	switch first(0) {
+	case detailPress, detailRelease:
+		event.Button = button(first(8))
+		if event.Button == input.ButtonNone {
+			return nil
+		}
+		event.Action = input.Press
+		if first(0) == detailRelease {
+			event.Action = input.Release
+		}
+	case detailMotion:
+		event.Action = input.Motion
+		for n := 1; n <= 3 && event.Button == input.ButtonNone; n++ {
+			if first(5)&(1<<(n-1)) != 0 {
+				event.Button = button(n)
+			}
+		}
+	case detailScroll:
+		event.Action = input.Scroll
+		switch first(10) {
+		case unitClick:
+			// The terminal names the cells it moves its own content for one notch, in thousandths.
+			cells := float64(defaultNotchCells)
+			if len(fields[10]) > 1 && fields[10][1] > 0 {
+				cells = float64(fields[10][1]) / 1000
+			}
+			event.Cols, event.Rows = signed(8)/clickParts*cells, signed(9)/clickParts*cells
+		case unitPixel:
+			if d.CellWidth <= 0 || d.CellHeight <= 0 {
+				return nil
+			}
+			event.Cols, event.Rows = signed(8)/float64(d.CellWidth), signed(9)/float64(d.CellHeight)
+		default:
+			return nil
+		}
+		// A report of a gesture that starts or ends carries no distance.
+		if event.Rows == 0 && event.Cols == 0 {
+			return nil
+		}
+	default:
+		return nil
+	}
+	return event
 }
 
 // mouse reads an SGR pointer report: the button bits, then the cell, counted from one.

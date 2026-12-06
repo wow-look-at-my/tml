@@ -21,6 +21,8 @@ type Options struct {
 	Inline bool
 	// Mouse asks the terminal to report the pointer: buttons, the wheel and motion.
 	Mouse bool
+	// Scroll asks for the distance of a scroll rather than its notches. It needs Mouse, and a terminal that has a later mode.
+	Scroll bool
 	// Paste asks for pasted text as one value rather than as keys.
 	Paste bool
 	// Focus asks to be told when the terminal window gains or loses the focus.
@@ -90,6 +92,9 @@ func (s *Screen) modes(set string) string {
 	var b strings.Builder
 	if s.opts.Mouse {
 		b.WriteString("\x1b[?1000" + set + "\x1b[?1003" + set + "\x1b[?1006" + set)
+	}
+	if s.opts.Mouse && s.opts.Scroll {
+		b.WriteString("\x1b[?5523" + set)
 	}
 	if s.opts.Paste {
 		b.WriteString("\x1b[?2004" + set)

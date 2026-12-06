@@ -192,6 +192,8 @@ const (
 	Wheel
 	// Repeat is a held key sending itself again.
 	Repeat
+	// Scroll is the wheel or a touchpad moving a measured distance. Rows and Cols say how far.
+	Scroll
 )
 
 // Mouse is one pointer event, at a cell of the screen.
@@ -200,6 +202,8 @@ type Mouse struct {
 	Button Button
 	Action Action
 	Mod    Mod
+	// Rows and Cols are the cells a Scroll moves the content.
+	Rows, Cols float64
 }
 
 // Paste is text the terminal delivered as one paste.
