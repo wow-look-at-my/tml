@@ -21,7 +21,7 @@ type Options struct {
 	Inline bool
 	// Mouse asks the terminal to report the pointer: buttons, the wheel and motion.
 	Mouse bool
-	// Scroll asks for the distance of a scroll rather than its notches. It needs Mouse, and a terminal that has mode 5523.
+	// Scroll asks for the distance of a scroll rather than its notches. It needs Mouse, and a terminal that has a later mode.
 	Scroll bool
 	// Paste asks for pasted text as one value rather than as keys.
 	Paste bool
